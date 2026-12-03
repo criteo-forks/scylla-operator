@@ -241,8 +241,15 @@ func (a *ClusterVersionUpgrade) patchUpgrade(ctx context.Context) error {
 			if c.Spec.Version != scyllaVersion {
 				a.logger.Info(ctx, "Upgrading rack", "rack", r.Name, "rack_version", scyllaVersion, "spec_version", c.Spec.Version)
 				image := resource.ImageForCluster(c)
-				if err := util.UpgradeStatefulSetScyllaImage(ctx, sts, image, a.kubeClient); err != nil {
-					return errors.Wrap(err, "upgrade Scylla image in statefulset")
+				// Also set the agent image from the spec, so that bumping Scylla
+				// and the agent together restarts each pod once. Agent-only
+				// changes never reach this branch: AgentUpgrade handles them.
+				agentImage, err := desiredAgentImage(r, c)
+				if err != nil {
+					return errors.Wrap(err, "get agent image")
+				}
+				if err := util.UpgradeStatefulSetScyllaAndAgentImages(ctx, sts, image, agentImage, a.kubeClient); err != nil {
+					return errors.Wrap(err, "upgrade Scylla and agent images in statefulset")
 				}
 
 				// Record event for successful version upgrade

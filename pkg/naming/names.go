@@ -98,6 +98,11 @@ func FindScyllaContainer(containers []corev1.Container) (int, error) {
 	return FindContainerWithName(containers, ScyllaContainerName)
 }
 
+// FindScyllaManagerAgentContainer returns Scylla Manager Agent container from given list.
+func FindScyllaManagerAgentContainer(containers []corev1.Container) (int, error) {
+	return FindContainerWithName(containers, ScyllaManagerAgentContainerName)
+}
+
 // FindSidecarInjectorContainer returns sidecar injector container from given list.
 func FindSidecarInjectorContainer(containers []corev1.Container) (int, error) {
 	return FindContainerWithName(containers, SidecarInjectorContainerName)
