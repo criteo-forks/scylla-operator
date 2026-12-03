@@ -143,6 +143,17 @@ func (cc *ClusterReconciler) nextAction(ctx context.Context, cluster *scyllav1.S
 		}
 	}
 
+	// Check if there is an agent upgrade in progress
+	for _, rack := range cluster.Spec.Datacenter.Racks {
+		update, agentImage, err := cc.agentUpdateNeeded(ctx, rack, cluster)
+		if err != nil {
+			return nil, errors.Wrap(err, "check if agent update is needed")
+		}
+		if update {
+			return actions.NewAgentUpgrade(cluster, agentImage, logger), nil
+		}
+	}
+
 	// Reconcile spec-derived pod-template settings (service account, scheduling,
 	// labels, container resources) onto rack StatefulSets when they diverge.
 	// This catches edits to spec fields that only StatefulSetForRack consumes at
@@ -214,6 +225,46 @@ func (cc *ClusterReconciler) sidecarUpdateNeeded(ctx context.Context, rack scyll
 
 	return actualSidecarContainer.Image != desiredSidecarContainer.Image, desiredSidecarContainer, nil
 
+}
+
+// agentUpdateNeeded is the sidecarUpdateNeeded counterpart for the Scylla
+// Manager Agent container. A rack whose Scylla version change is still pending
+// is skipped: the version upgrade sets both images in one patch, so pods
+// restart once.
+func (cc *ClusterReconciler) agentUpdateNeeded(ctx context.Context, rack scyllav1.RackSpec, cluster *scyllav1.ScyllaCluster) (bool, string, error) {
+	desiredSts := resource.StatefulSetForRack(rack, cluster, cc.OperatorImage)
+	desiredIdx, err := naming.FindScyllaManagerAgentContainer(desiredSts.Spec.Template.Spec.Containers)
+	if err != nil {
+		return false, "", errors.Wrap(err, "find agent container in desired sts")
+	}
+
+	actualSts, err := util.GetStatefulSetForRack(ctx, rack, cluster, cc.KubeClient)
+	if err != nil {
+		return false, "", errors.Wrap(err, "fetch rack sts")
+	}
+
+	actualIdx, err := naming.FindScyllaManagerAgentContainer(actualSts.Spec.Template.Spec.Containers)
+	if err != nil {
+		return false, "", errors.Wrap(err, "find agent container in actual sts")
+	}
+
+	actualVersion, err := naming.ScyllaVersion(actualSts.Spec.Template.Spec.Containers)
+	if err != nil {
+		return false, "", errors.Wrap(err, "get scylla version of actual sts")
+	}
+	if actualVersion != cluster.Spec.Version {
+		// A Scylla upgrade is pending on this rack: patchUpgrade will set the
+		// agent image in the same patch, so leave it to the version upgrade.
+		// Agent-only changes (Scylla version unchanged) go past this check.
+		return false, "", nil
+	}
+
+	actualAgentImage := actualSts.Spec.Template.Spec.Containers[actualIdx].Image
+	desiredAgentImage := desiredSts.Spec.Template.Spec.Containers[desiredIdx].Image
+
+	cc.Logger.Debug(ctx, "Agent update", "rack", rack.Name, "desired_image", desiredAgentImage, "actual_image", actualAgentImage)
+
+	return actualAgentImage != desiredAgentImage, desiredAgentImage, nil
 }
 
 func (cc *ClusterReconciler) podTemplateUpdateNeeded(ctx context.Context, cluster *scyllav1.ScyllaCluster) (bool, error) {

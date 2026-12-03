@@ -82,6 +82,8 @@ const (
 	ScyllaContainerName          = "scylla"
 	SidecarInjectorContainerName = "sidecar-injection"
 
+	ScyllaManagerAgentContainerName = "scylla-manager-agent"
+
 	PVCTemplateName = "data"
 
 	SharedDirName = "/mnt/shared"

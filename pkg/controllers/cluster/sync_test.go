@@ -9,6 +9,7 @@ import (
 	scyllav1 "github.com/scylladb/scylla-operator/pkg/api/v1"
 	"github.com/scylladb/scylla-operator/pkg/controllers/cluster/actions"
 	"github.com/scylladb/scylla-operator/pkg/controllers/cluster/resource"
+	"github.com/scylladb/scylla-operator/pkg/controllers/cluster/util"
 	"github.com/scylladb/scylla-operator/pkg/naming"
 	"github.com/scylladb/scylla-operator/pkg/test/unit"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -69,6 +70,20 @@ func TestNextAction(t *testing.T) {
 	}
 	rackWithOldSidecarImage.Spec.Template.Spec.InitContainers[idx].Image = "scylladb/scylla-operator:old"
 
+	// Agent image changes. The rack StatefulSet above runs the agent derived
+	// from cluster (no agentVersion, so "latest").
+	clusterAgentUpgrade := cluster.DeepCopy()
+	clusterAgentUpgrade.Spec.AgentVersion = util.RefFromString("2.3.0-new")
+
+	// Scylla and agent bumped together: the version upgrade must win, so pods
+	// restart once with both images instead of twice.
+	clusterAgentAndVersionUpgrade := clusterBeginVersionUpgrade.DeepCopy()
+	clusterAgentAndVersionUpgrade.Spec.AgentVersion = util.RefFromString("2.3.0-new")
+
+	// Same bump, rack StatefulSet already patched with both images while its
+	// pods are still rolling (rack status still reports the old version).
+	rackWithBothImagesUpgraded := resource.StatefulSetForRack(cluster.Spec.Datacenter.Racks[0], clusterAgentAndVersionUpgrade, operatorImage)
+
 	tests := []struct {
 		name           string
 		cluster        *scyllav1.ScyllaCluster
@@ -117,6 +132,30 @@ func TestNextAction(t *testing.T) {
 			cluster:        clusterSidecarUpgrade,
 			objects:        []runtime.Object{rackWithOldSidecarImage},
 			expectedAction: fmt.Sprintf("%s%s", actions.RackSynchronizedActionPrefix, actions.SidecarVersionUpgradeAction),
+		},
+		{
+			name:           "agent upgrade only",
+			cluster:        clusterAgentUpgrade,
+			objects:        []runtime.Object{rack},
+			expectedAction: fmt.Sprintf("%s%s", actions.RackSynchronizedActionPrefix, actions.AgentVersionUpgradeAction),
+		},
+		{
+			name:           "agent and scylla upgrade together use the version upgrade",
+			cluster:        clusterAgentAndVersionUpgrade,
+			objects:        []runtime.Object{rack},
+			expectedAction: actions.ClusterVersionUpgradeAction,
+		},
+		{
+			name:           "agent and scylla upgrade together, rack already patched",
+			cluster:        clusterAgentAndVersionUpgrade,
+			objects:        []runtime.Object{rackWithBothImagesUpgraded},
+			expectedAction: actions.ClusterVersionUpgradeAction,
+		},
+		{
+			name:           "converged cluster takes no action",
+			cluster:        cluster,
+			objects:        []runtime.Object{rack},
+			expectNoAction: true,
 		},
 	}
 

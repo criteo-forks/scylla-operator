@@ -26,6 +26,24 @@ func UpgradeStatefulSetScyllaImage(ctx context.Context, sts *appsv1.StatefulSet,
 	return PatchStatefulSet(ctx, sts, upgradeSts, kubeClient)
 }
 
+// UpgradeStatefulSetScyllaAndAgentImages attempts to set the Scylla and
+// Scylla Manager Agent images of a StatefulSet in a single patch, so that a
+// change of both restarts each pod once.
+func UpgradeStatefulSetScyllaAndAgentImages(ctx context.Context, sts *appsv1.StatefulSet, scyllaImage, agentImage string, kubeClient kubernetes.Interface) error {
+	upgradeSts := sts.DeepCopy()
+	scyllaIdx, err := naming.FindScyllaContainer(upgradeSts.Spec.Template.Spec.Containers)
+	if err != nil {
+		return errors.WithStack(err)
+	}
+	agentIdx, err := naming.FindScyllaManagerAgentContainer(upgradeSts.Spec.Template.Spec.Containers)
+	if err != nil {
+		return errors.WithStack(err)
+	}
+	upgradeSts.Spec.Template.Spec.Containers[scyllaIdx].Image = scyllaImage
+	upgradeSts.Spec.Template.Spec.Containers[agentIdx].Image = agentImage
+	return PatchStatefulSet(ctx, sts, upgradeSts, kubeClient)
+}
+
 // ScaleStatefulSet attempts to scale a StatefulSet by the given amount
 func ScaleStatefulSet(ctx context.Context, sts *appsv1.StatefulSet, amount int32, kubeClient kubernetes.Interface) error {
 	updatedSts := sts.DeepCopy()
