@@ -295,6 +295,7 @@ func TestReplaceNodeLabelInMemberService(t *testing.T) {
 			Labels: map[string]string{
 				naming.SeedLabel:        "",
 				naming.ClusterNameLabel: m.Cluster,
+				naming.IpLabel:          "10.0.0.1",
 			},
 		},
 	}
@@ -311,7 +312,7 @@ func TestReplaceNodeLabelInMemberService(t *testing.T) {
 
 	cmd, err := cfg.setupEntrypoint(context.Background())
 	if err != nil {
-		t.Errorf("entrypoint setup, err: %s", err)
+		t.Fatalf("entrypoint setup, err: %s", err)
 	}
 
 	expectedArg := fmt.Sprintf("--replace-address-first-boot=%s", replaceAddr)
