@@ -5,8 +5,7 @@ SHELL :=/bin/bash -euEo pipefail
 IMAGE_TAG ?= 1.1
 IMAGE_REF ?= docker.io/scylladb/scylla-operator:$(IMAGE_TAG)
 
-# Produce CRDs that work back to Kubernetes 1.11 (no version conversion)
-CRD_OPTIONS 	?= "crd:trivialVersions=true"
+CRD_OPTIONS 	?= "crd"
 
 GO_REQUIRED_MIN_VERSION ?=1.25.0
 
