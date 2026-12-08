@@ -27,7 +27,7 @@ defaults:
     shell: bash
 
 env:
-  go_version: 1.15.7
+  go_version: 1.25.14
   repo_ref: docker.io/scylladb/scylla-operator
 
 jobs:

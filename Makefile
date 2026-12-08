@@ -8,7 +8,7 @@ IMAGE_REF ?= docker.io/scylladb/scylla-operator:$(IMAGE_TAG)
 # Produce CRDs that work back to Kubernetes 1.11 (no version conversion)
 CRD_OPTIONS 	?= "crd:trivialVersions=true"
 
-GO_REQUIRED_MIN_VERSION ?=1.15.7
+GO_REQUIRED_MIN_VERSION ?=1.25.0
 
 GIT_TAG ?=$(shell git describe --long --tags --abbrev=7 --match 'v[0-9]*' || echo 'v0.0.0-unknown')
 GIT_COMMIT ?=$(shell git rev-parse --short "HEAD^{commit}" 2>/dev/null)
@@ -30,7 +30,7 @@ GO_TEST_PACKAGES ?=$(GO_PACKAGES)
 GO_BUILD_PACKAGES ?=./pkg/cmd/...
 GO_BUILD_PACKAGES_EXPANDED ?=$(shell $(GO) list $(GO_BUILD_PACKAGES))
 go_build_binaries =$(notdir $(GO_BUILD_PACKAGES_EXPANDED))
-GO_BUILD_FLAGS ?=-trimpath
+GO_BUILD_FLAGS ?=-trimpath -buildvcs=false
 GO_BUILD_BINDIR ?=
 GO_LD_EXTRA_FLAGS ?=
 GO_TEST_PACKAGES :=./pkg/... # ./cmd/...

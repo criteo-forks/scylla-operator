@@ -2,6 +2,8 @@ name: Release
 on:
   release:
     type: [published]
+env:
+  go_version: 1.25.14
 jobs:
 
   build:
