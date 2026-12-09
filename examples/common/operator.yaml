@@ -47,10 +47,12 @@ spec:
             description: ClusterSpec defines the desired state of Cluster
             properties:
               agentRepository:
+                default: docker.io/scylladb/scylla-manager-agent
                 description: Repository to pull the agent image from. Defaults to
                   "scylladb/scylla-manager-agent".
                 type: string
               agentVersion:
+                default: latest
                 description: Version of Scylla Manager Agent to use. Defaults to "latest".
                 type: string
               alternator:
@@ -81,6 +83,7 @@ spec:
                         type: string
                       type: array
                     interval:
+                      default: "0"
                       description: Interval task schedule interval e.g. 3d2h10m, valid
                         units are d, h, m, s (default "0").
                       type: string
@@ -105,6 +108,7 @@ spec:
                       description: Name of a task, it must be unique across all tasks.
                       type: string
                     numRetries:
+                      default: 3
                       description: NumRetries the number of times a scheduled task
                         will retry to run before failing (default 3).
                       format: int64
@@ -118,6 +122,7 @@ spec:
                         type: string
                       type: array
                     retention:
+                      default: 3
                       description: Retention The number of backups which are to be
                         stored (default 3).
                       format: int64
@@ -132,6 +137,7 @@ spec:
                         type: string
                       type: array
                     startDate:
+                      default: now
                       description: |-
                         StartDate specifies the task start date expressed in the RFC3339 format or now[+duration],
                         e.g. now+3d2h10m, valid units are d, h, m, s (default "now").
@@ -164,6 +170,10 @@ spec:
                       description: RackSpec is the desired state for a Scylla Rack.
                       properties:
                         agentResources:
+                          default:
+                            requests:
+                              cpu: 50m
+                              memory: 10M
                           description: AgentResources which Agent container will use.
                           properties:
                             claims:
@@ -3328,11 +3338,13 @@ spec:
                   upgrade logic.
                 properties:
                   failureStrategy:
+                    default: Retry
                     description: |-
                       FailureStrategy specifies which logic is executed when upgrade failure happens.
                       Currently only Retry is supported.
                     type: string
                   pollInterval:
+                    default: 1s
                     description: |-
                       PollInterval specifies how often upgrade logic polls on state updates.
                       Increasing this value should lower number of requests sent to apiserver, but it may affect
@@ -3380,6 +3392,7 @@ spec:
                       description: Host to repair, by default all hosts are repaired
                       type: string
                     intensity:
+                      default: "1"
                       description: |-
                         Intensity how many token ranges (per shard) to repair in a single Scylla repair job. By default this is 1.
                         If you set it to 0 the number of token ranges is adjusted to the maximum supported by node (see max_repair_ranges_in_parallel in Scylla logs).
@@ -3390,6 +3403,7 @@ spec:
                         For Scylla clusters that are row-level repair enabled, setting intensity below 1 has the same effect as setting intensity 1.
                       type: string
                     interval:
+                      default: "0"
                       description: Interval task schedule interval e.g. 3d2h10m, valid
                         units are d, h, m, s (default "0").
                       type: string
@@ -3404,11 +3418,13 @@ spec:
                       description: Name of a task, it must be unique across all tasks.
                       type: string
                     numRetries:
+                      default: 3
                       description: NumRetries the number of times a scheduled task
                         will retry to run before failing (default 3).
                       format: int64
                       type: integer
                     parallel:
+                      default: 0
                       description: |-
                         Parallel the maximum number of Scylla repair jobs that can run at the same time (on different token ranges and replicas).
                         Each node can take part in at most one repair at any given moment. By default the maximum possible parallelism is used.
@@ -3417,11 +3433,13 @@ spec:
                       format: int64
                       type: integer
                     smallTableThreshold:
+                      default: 1GiB
                       description: |-
                         SmallTableThreshold enable small table optimization for tables of size lower than given threshold.
                         Supported units [B, MiB, GiB, TiB] (default "1GiB").
                       type: string
                     startDate:
+                      default: now
                       description: |-
                         StartDate specifies the task start date expressed in the RFC3339 format or now[+duration],
                         e.g. now+3d2h10m, valid units are d, h, m, s (default "now").
@@ -3429,6 +3447,7 @@ spec:
                   type: object
                 type: array
               repository:
+                default: docker.io/scylladb/scylla
                 description: Repository to pull the image from.
                 type: string
               scyllaArgs:
@@ -3470,6 +3489,7 @@ spec:
                     id:
                       type: string
                     interval:
+                      default: "0"
                       description: Interval task schedule interval e.g. 3d2h10m, valid
                         units are d, h, m, s (default "0").
                       type: string
@@ -3494,6 +3514,7 @@ spec:
                       description: Name of a task, it must be unique across all tasks.
                       type: string
                     numRetries:
+                      default: 3
                       description: NumRetries the number of times a scheduled task
                         will retry to run before failing (default 3).
                       format: int64
@@ -3507,6 +3528,7 @@ spec:
                         type: string
                       type: array
                     retention:
+                      default: 3
                       description: Retention The number of backups which are to be
                         stored (default 3).
                       format: int64
@@ -3521,6 +3543,7 @@ spec:
                         type: string
                       type: array
                     startDate:
+                      default: now
                       description: |-
                         StartDate specifies the task start date expressed in the RFC3339 format or now[+duration],
                         e.g. now+3d2h10m, valid units are d, h, m, s (default "now").
@@ -3605,6 +3628,7 @@ spec:
                     id:
                       type: string
                     intensity:
+                      default: "1"
                       description: |-
                         Intensity how many token ranges (per shard) to repair in a single Scylla repair job. By default this is 1.
                         If you set it to 0 the number of token ranges is adjusted to the maximum supported by node (see max_repair_ranges_in_parallel in Scylla logs).
@@ -3615,6 +3639,7 @@ spec:
                         For Scylla clusters that are row-level repair enabled, setting intensity below 1 has the same effect as setting intensity 1.
                       type: string
                     interval:
+                      default: "0"
                       description: Interval task schedule interval e.g. 3d2h10m, valid
                         units are d, h, m, s (default "0").
                       type: string
@@ -3629,11 +3654,13 @@ spec:
                       description: Name of a task, it must be unique across all tasks.
                       type: string
                     numRetries:
+                      default: 3
                       description: NumRetries the number of times a scheduled task
                         will retry to run before failing (default 3).
                       format: int64
                       type: integer
                     parallel:
+                      default: 0
                       description: |-
                         Parallel the maximum number of Scylla repair jobs that can run at the same time (on different token ranges and replicas).
                         Each node can take part in at most one repair at any given moment. By default the maximum possible parallelism is used.
@@ -3642,11 +3669,13 @@ spec:
                       format: int64
                       type: integer
                     smallTableThreshold:
+                      default: 1GiB
                       description: |-
                         SmallTableThreshold enable small table optimization for tables of size lower than given threshold.
                         Supported units [B, MiB, GiB, TiB] (default "1GiB").
                       type: string
                     startDate:
+                      default: now
                       description: |-
                         StartDate specifies the task start date expressed in the RFC3339 format or now[+duration],
                         e.g. now+3d2h10m, valid units are d, h, m, s (default "now").
