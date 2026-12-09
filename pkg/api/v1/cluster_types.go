@@ -218,7 +218,7 @@ type RackSpec struct {
 	// Scylla config map name to customize scylla manager agent
 	ScyllaAgentConfig string `json:"scyllaAgentConfig"`
 	// Labels to add on the pods
-	CustomLabels map[string]string `json:"customLabels"`
+	CustomLabels map[string]string `json:"customLabels,omitempty"`
 }
 
 type PlacementSpec struct {

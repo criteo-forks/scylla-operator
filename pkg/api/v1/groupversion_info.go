@@ -16,6 +16,7 @@ limitations under the License.
 
 // Package v1 contains API Schema definitions for the scylla v1 API group
 // +kubebuilder:object:generate=true
+// +kubebuilder:validation:Optional
 // +groupName=scylla.scylladb.com
 package v1
 
