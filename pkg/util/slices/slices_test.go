@@ -9,7 +9,6 @@ import (
 	. "github.com/onsi/ginkgo/extensions/table"
 	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/types"
-	"sigs.k8s.io/controller-runtime/pkg/envtest/printer"
 )
 
 var _ = Describe("Slices tests", func() {
@@ -28,5 +27,5 @@ func TestSlices(t *testing.T) {
 
 	RunSpecsWithDefaultAndCustomReporters(t,
 		"Slices Suite",
-		[]Reporter{printer.NewlineReporter{}})
+		[]Reporter{})
 }

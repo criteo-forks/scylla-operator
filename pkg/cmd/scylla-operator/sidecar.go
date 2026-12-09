@@ -10,7 +10,7 @@ import (
 	"github.com/spf13/cobra"
 	"go.uber.org/zap"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/runtime/signals"
+	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 )
 
 func newSidecarCmd(ctx context.Context, logger log.Logger, level zap.AtomicLevel) *cobra.Command {
@@ -36,8 +36,8 @@ func newSidecarCmd(ctx context.Context, logger log.Logger, level zap.AtomicLevel
 
 			// Create a new Cmd to provide shared dependencies and start components
 			mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
-				Scheme:             scheme,
-				MetricsBindAddress: "0", // disable metrics
+				Scheme:  scheme,
+				Metrics: metricsserver.Options{BindAddress: "0"}, // disable metrics
 			})
 			if err != nil {
 				logger.Fatal(ctx, "unable to create manager", "error", err)
@@ -54,7 +54,7 @@ func newSidecarCmd(ctx context.Context, logger log.Logger, level zap.AtomicLevel
 			}
 
 			logger.Info(ctx, "Starting the sidecar...")
-			if err := mgr.Start(signals.SetupSignalHandler()); err != nil {
+			if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
 				logger.Fatal(ctx, "error launching manager", "mode", "sidecar", "error", err)
 			}
 		},

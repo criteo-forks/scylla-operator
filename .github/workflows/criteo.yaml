@@ -1,18 +1,20 @@
 name: Release
 on:
   release:
-    type: [published]
+    types: [published]
+env:
+  go_version: 1.25.14
 jobs:
 
   build:
     name: Publish artifacts
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - name: Setup go
-      uses: actions/setup-go@v2
+      uses: actions/setup-go@v5
       with:
         go-version: ${{ env.go_version }}
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
     - name: Build
       run: make --warn-undefined-variables
     - name: Upload

@@ -17,6 +17,8 @@ limitations under the License.
 package v1
 
 import (
+	"context"
+	"fmt"
 	"reflect"
 	"time"
 
@@ -27,7 +29,7 @@ import (
 	"k8s.io/utils/pointer"
 	ctrl "sigs.k8s.io/controller-runtime"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
-	"sigs.k8s.io/controller-runtime/pkg/webhook"
+	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 )
 
 // log is for logging in this package.
@@ -36,14 +38,65 @@ var clusterlog = logf.Log.WithName("cluster-resource")
 func (r *ScyllaCluster) SetupWebhookWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewWebhookManagedBy(mgr).
 		For(r).
+		WithDefaulter(&scyllaClusterWebhook{}).
+		WithValidator(&scyllaClusterWebhook{}).
 		Complete()
 }
 
-// +kubebuilder:webhook:verbs=create;update,path=/mutate-scylla-scylladb-com-v1-scyllacluster,mutating=true,failurePolicy=fail,groups=scylla.scylladb.com,resources=scyllaclusters,versions=v1,name=webhook.scylla.scylladb.com
-// +kubebuilder:webhook:verbs=create;update,path=/validate-scylla-scylladb-com-v1-scyllacluster,mutating=false,failurePolicy=fail,groups=scylla.scylladb.com,resources=scyllaclusters,versions=v1,name=webhook.scylla.scylladb.com
+// +kubebuilder:webhook:verbs=create;update,path=/mutate-scylla-scylladb-com-v1-scyllacluster,mutating=true,failurePolicy=fail,groups=scylla.scylladb.com,resources=scyllaclusters,versions=v1,name=webhook.scylla.scylladb.com,sideEffects=None,admissionReviewVersions=v1
+// +kubebuilder:webhook:verbs=create;update,path=/validate-scylla-scylladb-com-v1-scyllacluster,mutating=false,failurePolicy=fail,groups=scylla.scylladb.com,resources=scyllaclusters,versions=v1,name=webhook.scylla.scylladb.com,sideEffects=None,admissionReviewVersions=v1
 
-var _ webhook.Defaulter = &ScyllaCluster{}
-var _ webhook.Validator = &ScyllaCluster{}
+// scyllaClusterWebhook adapts ScyllaCluster defaulting and validation to the
+// controller-runtime CustomDefaulter and CustomValidator interfaces.
+type scyllaClusterWebhook struct{}
+
+var _ admission.CustomDefaulter = &scyllaClusterWebhook{}
+var _ admission.CustomValidator = &scyllaClusterWebhook{}
+
+func asScyllaCluster(obj runtime.Object) (*ScyllaCluster, error) {
+	c, ok := obj.(*ScyllaCluster)
+	if !ok {
+		return nil, fmt.Errorf("expected a ScyllaCluster but got a %T", obj)
+	}
+	return c, nil
+}
+
+// Default implements admission.CustomDefaulter.
+func (w *scyllaClusterWebhook) Default(_ context.Context, obj runtime.Object) error {
+	c, err := asScyllaCluster(obj)
+	if err != nil {
+		return err
+	}
+	c.Default()
+	return nil
+}
+
+// ValidateCreate implements admission.CustomValidator.
+func (w *scyllaClusterWebhook) ValidateCreate(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
+	c, err := asScyllaCluster(obj)
+	if err != nil {
+		return nil, err
+	}
+	return nil, c.ValidateCreate()
+}
+
+// ValidateUpdate implements admission.CustomValidator.
+func (w *scyllaClusterWebhook) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
+	c, err := asScyllaCluster(newObj)
+	if err != nil {
+		return nil, err
+	}
+	return nil, c.ValidateUpdate(oldObj)
+}
+
+// ValidateDelete implements admission.CustomValidator.
+func (w *scyllaClusterWebhook) ValidateDelete(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
+	c, err := asScyllaCluster(obj)
+	if err != nil {
+		return nil, err
+	}
+	return nil, c.ValidateDelete()
+}
 
 const (
 	DefaultGenericUpgradePollInterval = time.Second
@@ -115,7 +168,7 @@ func (c *ScyllaCluster) Default() {
 	}
 }
 
-// ValidateCreate implements webhook.Validator so a webhook will be registered for the type
+// ValidateCreate is invoked through scyllaClusterWebhook
 func (r *ScyllaCluster) ValidateCreate() error {
 	clusterlog.Info("validate create", "name", r.Name)
 
@@ -127,7 +180,7 @@ func (r *ScyllaCluster) ValidateCreate() error {
 	return nil
 }
 
-// ValidateUpdate implements webhook.Validator so a webhook will be registered for the type
+// ValidateUpdate is invoked through scyllaClusterWebhook
 func (r *ScyllaCluster) ValidateUpdate(old runtime.Object) error {
 	clusterlog.Info("validate update", "name", r.Name)
 
@@ -143,7 +196,7 @@ func (r *ScyllaCluster) ValidateUpdate(old runtime.Object) error {
 	return nil
 }
 
-// ValidateDelete implements webhook.Validator so a webhook will be registered for the type
+// ValidateDelete is invoked through scyllaClusterWebhook
 func (r *ScyllaCluster) ValidateDelete() error {
 	clusterlog.Info("validate delete", "name", r.Name)
 	// no validation during delete

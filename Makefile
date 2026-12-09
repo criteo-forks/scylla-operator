@@ -5,10 +5,9 @@ SHELL :=/bin/bash -euEo pipefail
 IMAGE_TAG ?= 1.1
 IMAGE_REF ?= docker.io/scylladb/scylla-operator:$(IMAGE_TAG)
 
-# Produce CRDs that work back to Kubernetes 1.11 (no version conversion)
-CRD_OPTIONS 	?= "crd:trivialVersions=true"
+CRD_OPTIONS 	?= "crd"
 
-GO_REQUIRED_MIN_VERSION ?=1.15.7
+GO_REQUIRED_MIN_VERSION ?=1.25.0
 
 GIT_TAG ?=$(shell git describe --long --tags --abbrev=7 --match 'v[0-9]*' || echo 'v0.0.0-unknown')
 GIT_COMMIT ?=$(shell git rev-parse --short "HEAD^{commit}" 2>/dev/null)
@@ -26,11 +25,14 @@ GO_PACKAGE ?=$(shell $(GO) list -m -f '{{ .Path }}' || echo 'no_package_detected
 GO_PACKAGES ?=./...
 
 go_packages_dirs :=$(shell $(GO) list -f '{{ .Dir }}' $(GO_PACKAGES) || echo 'no_package_dir_detected')
+# gofmt recurses into directories, so list the files of each package explicitly and skip the
+# generated swagger clients, which are not kept in the gofmt style of the current Go release.
+gofmt_files :=$(wildcard $(addsuffix /*.go,$(foreach d,$(go_packages_dirs),$(if $(or $(findstring /pkg/scyllaclient/internal,$(d)),$(findstring /pkg/mermaidclient/internal,$(d))),,$(d)))))
 GO_TEST_PACKAGES ?=$(GO_PACKAGES)
 GO_BUILD_PACKAGES ?=./pkg/cmd/...
 GO_BUILD_PACKAGES_EXPANDED ?=$(shell $(GO) list $(GO_BUILD_PACKAGES))
 go_build_binaries =$(notdir $(GO_BUILD_PACKAGES_EXPANDED))
-GO_BUILD_FLAGS ?=-trimpath
+GO_BUILD_FLAGS ?=-trimpath -buildvcs=false
 GO_BUILD_BINDIR ?=
 GO_LD_EXTRA_FLAGS ?=
 GO_TEST_PACKAGES :=./pkg/... # ./cmd/...
@@ -124,7 +126,7 @@ verify-govet:
 
 verify-gofmt:
 	$(info Running $(GOFMT) $(GOFMT_FLAGS))
-	@output=$$( $(GOFMT) $(GOFMT_FLAGS) $(go_packages_dirs) ); \
+	@output=$$( $(GOFMT) $(GOFMT_FLAGS) $(gofmt_files) ); \
 	if [ -n "$${output}" ]; then \
 		echo "$@ failed - please run \`make update-gofmt\` to fix following files:"; \
 		echo "$${output}"; \
@@ -134,42 +136,17 @@ verify-gofmt:
 
 update-gofmt:
 	$(info Running $(GOFMT) $(GOFMT_FLAGS) -w)
-	@$(GOFMT) $(GOFMT_FLAGS) -w $(go_packages_dirs)
+	@$(GOFMT) $(GOFMT_FLAGS) -w $(gofmt_files)
 .PHONY: update-gofmt
 
-# We need to force localle so different envs sort files the same way for recursive traversals
-deps_diff :=LC_COLLATE=C diff --no-dereference -N
-
-# $1 - temporary directory
-define restore-deps
-	ln -s $(abspath ./) "$(1)"/current
-	cp -R -H ./ "$(1)"/updated
-	$(RM) -r "$(1)"/updated/vendor
-	cd "$(1)"/updated && $(GO) mod tidy && $(GO) mod vendor && $(GO) mod verify
-	cd "$(1)" && $(deps_diff) -r {current,updated}/vendor/ > updated/deps.diff || true
-endef
-
-verify-deps: tmp_dir:=$(shell mktemp -d)
 verify-deps:
-	$(call restore-deps,$(tmp_dir))
-	@echo $(deps_diff) "$(tmp_dir)"/{current,updated}/go.mod
-	@     $(deps_diff) "$(tmp_dir)"/{current,updated}/go.mod || ( echo '`go.mod` content is incorrect - did you run `go mod tidy`?' && false )
-	@echo $(deps_diff) "$(tmp_dir)"/{current,updated}/go.sum
-	@     $(deps_diff) "$(tmp_dir)"/{current,updated}/go.sum || ( echo '`go.sum` content is incorrect - did you run `go mod tidy`?' && false )
-	@echo $(deps_diff) '$(tmp_dir)'/{current,updated}/deps.diff
-	@     $(deps_diff) '$(tmp_dir)'/{current,updated}/deps.diff || ( \
-		echo "ERROR: Content of 'vendor/' directory doesn't match 'go.mod' configuration and the overrides in 'deps.diff'!" && \
-		echo 'Did you run `go mod vendor`?' && \
-		echo "If this is an intentional change (a carry patch) please update the 'deps.diff' using 'make update-deps-overrides'." && \
-		false \
-	)
+	@tmp_dir=$$(mktemp -d) && trap 'rm -rf "$$tmp_dir"' EXIT && \
+	cp go.mod go.sum "$$tmp_dir"/ && \
+	$(GO) mod tidy && \
+	$(GO) mod verify && \
+	( diff -u "$$tmp_dir"/go.mod go.mod || ( echo '`go.mod` content is incorrect - did you run `go mod tidy`?' && false ) ) && \
+	( diff -u "$$tmp_dir"/go.sum go.sum || ( echo '`go.sum` content is incorrect - did you run `go mod tidy`?' && false ) )
 .PHONY: verify-deps
-
-update-deps-overrides: tmp_dir:=$(shell mktemp -d)
-update-deps-overrides:
-	$(call restore-deps,$(tmp_dir))
-	cp "$(tmp_dir)"/{updated,current}/deps.diff
-.PHONY: update-deps-overrides
 
 verify-helm:
 	@$(foreach chart,$(HELM_CHARTS),$(call lint-helm,$(chart)))

@@ -138,7 +138,7 @@ func TestPatchUpgradeCarriesAgentImage(t *testing.T) {
 	}
 	kubeClient := fake.NewSimpleClientset(sts.DeepCopy())
 	a := NewClusterVersionUpgradeAction(c, testLogger())
-	a.cc = crfake.NewFakeClientWithScheme(scheme, sts.DeepCopy())
+	a.cc = crfake.NewClientBuilder().WithScheme(scheme).WithObjects(sts.DeepCopy()).Build()
 	a.kubeClient = kubeClient
 	a.recorder = record.NewFakeRecorder(10)
 

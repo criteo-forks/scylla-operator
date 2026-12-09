@@ -133,7 +133,7 @@ func TestRetrieveRack(t *testing.T) {
 				t.Fatal(err)
 			}
 			cluster := unit.NewDetailedSingleRackCluster(clusterName, namespace, "repo", "2.3.1", "test-dc", "test-rack", 1)
-			cc := fake.NewFakeClientWithScheme(scheme, cluster)
+			cc := fake.NewClientBuilder().WithScheme(scheme).WithObjects(cluster).Build()
 
 			member, err := Retrieve(context.Background(), podName, namespace, kubeClient, cc)
 			if tc.expectedError {

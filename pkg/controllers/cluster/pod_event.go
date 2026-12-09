@@ -5,17 +5,16 @@ import (
 	"fmt"
 	scyllav1 "github.com/scylladb/scylla-operator/pkg/api/v1"
 	appsv1 "k8s.io/api/apps/v1"
-	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/util/workqueue"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
-	"sigs.k8s.io/controller-runtime/pkg/runtime/inject"
 )
 
 var _ handler.EventHandler = &EnqueueRequestForPod{}
@@ -35,39 +34,46 @@ type EnqueueRequestForPod struct {
 	// groupClusterKind is the cached Group and Kind for ScyllaCluster OwnerType
 	groupClusterKind schema.GroupKind
 
-	// mapper maps GroupVersionKinds to Resources
-	mapper meta.RESTMapper
-
 	KubeClient kubernetes.Interface
 }
 
+// NewEnqueueRequestForPod returns an EnqueueRequestForPod with the StatefulSet and
+// ScyllaCluster group kinds resolved from the given scheme.
+func NewEnqueueRequestForPod(scheme *runtime.Scheme, kubeClient kubernetes.Interface) (*EnqueueRequestForPod, error) {
+	e := &EnqueueRequestForPod{KubeClient: kubeClient}
+	if err := e.generateGroupKind(scheme); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
 // Create implements EventHandler
-func (e *EnqueueRequestForPod) Create(evt event.CreateEvent, q workqueue.RateLimitingInterface) {
-	for _, req := range e.getOwnerReconcileRequest(evt.Meta) {
+func (e *EnqueueRequestForPod) Create(ctx context.Context, evt event.CreateEvent, q workqueue.TypedRateLimitingInterface[reconcile.Request]) {
+	for _, req := range e.getOwnerReconcileRequest(ctx, evt.Object) {
 		q.Add(req)
 	}
 }
 
 // Update implements EventHandler
-func (e *EnqueueRequestForPod) Update(evt event.UpdateEvent, q workqueue.RateLimitingInterface) {
-	for _, req := range e.getOwnerReconcileRequest(evt.MetaOld) {
+func (e *EnqueueRequestForPod) Update(ctx context.Context, evt event.UpdateEvent, q workqueue.TypedRateLimitingInterface[reconcile.Request]) {
+	for _, req := range e.getOwnerReconcileRequest(ctx, evt.ObjectOld) {
 		q.Add(req)
 	}
-	for _, req := range e.getOwnerReconcileRequest(evt.MetaNew) {
+	for _, req := range e.getOwnerReconcileRequest(ctx, evt.ObjectNew) {
 		q.Add(req)
 	}
 }
 
 // Delete implements EventHandler
-func (e *EnqueueRequestForPod) Delete(evt event.DeleteEvent, q workqueue.RateLimitingInterface) {
-	for _, req := range e.getOwnerReconcileRequest(evt.Meta) {
+func (e *EnqueueRequestForPod) Delete(ctx context.Context, evt event.DeleteEvent, q workqueue.TypedRateLimitingInterface[reconcile.Request]) {
+	for _, req := range e.getOwnerReconcileRequest(ctx, evt.Object) {
 		q.Add(req)
 	}
 }
 
 // Generic implements EventHandler
-func (e *EnqueueRequestForPod) Generic(evt event.GenericEvent, q workqueue.RateLimitingInterface) {
-	for _, req := range e.getOwnerReconcileRequest(evt.Meta) {
+func (e *EnqueueRequestForPod) Generic(ctx context.Context, evt event.GenericEvent, q workqueue.TypedRateLimitingInterface[reconcile.Request]) {
+	for _, req := range e.getOwnerReconcileRequest(ctx, evt.Object) {
 		q.Add(req)
 	}
 }
@@ -107,7 +113,7 @@ func (e *EnqueueRequestForPod) generateGroupKind(scheme *runtime.Scheme) error {
 
 // getOwnerReconcileRequest looks at object and returns a slice of reconcile.Request to reconcile
 // owners of object that match the ScyllaCluster type through the sts type
-func (e *EnqueueRequestForPod) getOwnerReconcileRequest(object metav1.Object) []reconcile.Request {
+func (e *EnqueueRequestForPod) getOwnerReconcileRequest(ctx context.Context, object client.Object) []reconcile.Request {
 	// Iterate through the OwnerReferences looking for a match on Group and Kind against what was requested
 	// by the user
 	var result []reconcile.Request
@@ -122,7 +128,7 @@ func (e *EnqueueRequestForPod) getOwnerReconcileRequest(object metav1.Object) []
 		// If the two match, get the reconcile request from the ScyllaCluster type owner
 		if ref.Kind == e.groupStsKind.Kind && refGV.Group == e.groupStsKind.Group {
 			// Get sts and then get ScyllaCluster reference
-			sts, err := e.KubeClient.AppsV1().StatefulSets(object.GetNamespace()).Get(context.Background(), ref.Name, metav1.GetOptions{})
+			sts, err := e.KubeClient.AppsV1().StatefulSets(object.GetNamespace()).Get(ctx, ref.Name, metav1.GetOptions{})
 			if err != nil {
 				return nil
 			}
@@ -182,20 +188,5 @@ func (e *EnqueueRequestForPod) getOwnersReferences(object metav1.Object) []metav
 		return []metav1.OwnerReference{*ownerRef}
 	}
 	// No Controller OwnerReference found
-	return nil
-}
-
-var _ inject.Scheme = &EnqueueRequestForPod{}
-
-// InjectScheme is called by the Controller to provide a singleton scheme to the EnqueueRequestForOwner.
-func (e *EnqueueRequestForPod) InjectScheme(s *runtime.Scheme) error {
-	return e.generateGroupKind(s)
-}
-
-var _ inject.Mapper = &EnqueueRequestForPod{}
-
-// InjectMapper  is called by the Controller to provide the rest mapper used by the manager.
-func (e *EnqueueRequestForPod) InjectMapper(m meta.RESTMapper) error {
-	e.mapper = m
 	return nil
 }

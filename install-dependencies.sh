@@ -22,13 +22,11 @@ set -euo pipefail
 
 debian_packages=(
     ca-certificates
-    etcd
     git
     make
 )
 
 fedora_packages=(
-    etcd
     git-core
     golang-bin
     make
@@ -61,23 +59,14 @@ then
     sudo apt-get install -y "${debian_packages[@]}"
 fi
 
-go get sigs.k8s.io/controller-tools/cmd/controller-gen@v0.3.0 sigs.k8s.io/kustomize/kustomize/v3@v3.5.1
+ENVTEST_K8S_VERSION=1.34.1
+GOBIN_DIR=$(go env GOPATH)/bin
 
-mkdir -p tmp
-cd tmp
+go install sigs.k8s.io/controller-tools/cmd/controller-gen@v0.19.0 sigs.k8s.io/kustomize/kustomize/v5@v5.8.1
+go install sigs.k8s.io/controller-runtime/tools/setup-envtest@v0.0.0-20261123162629-60736fa48f19
 
-# Kubernetes commands don't work with "go get"
-# https://github.com/kubernetes/kubernetes/issues/79384
-git clone https://github.com/kubernetes/kubernetes.git
-cd kubernetes
-# v1.19.x requires go 1.15.0
-git checkout v1.18.9
-make WHAT=cmd/kube-apiserver
-cp _output/bin/kube-apiserver $(go env GOPATH)/bin
-cd ..
-
-cd ..
-rm -rf tmp
-
-# KUBEBUILDER_ASSETS has to be a single directory
-cp /usr/bin/etcd $(go env GOPATH)/bin
+# Integration tests run against kube-apiserver and etcd binaries published for
+# envtest. KUBEBUILDER_ASSETS has to be a single directory, so copy them next
+# to the other tools. 1.34.1 is the newest control plane setup-envtest offers.
+assets=$("$GOBIN_DIR/setup-envtest" use "$ENVTEST_K8S_VERSION" --bin-dir "$GOBIN_DIR/envtest-k8s" -p path)
+cp "$assets/kube-apiserver" "$assets/etcd" "$GOBIN_DIR"
