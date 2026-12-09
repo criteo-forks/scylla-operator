@@ -25,6 +25,9 @@ GO_PACKAGE ?=$(shell $(GO) list -m -f '{{ .Path }}' || echo 'no_package_detected
 GO_PACKAGES ?=./...
 
 go_packages_dirs :=$(shell $(GO) list -f '{{ .Dir }}' $(GO_PACKAGES) || echo 'no_package_dir_detected')
+# gofmt recurses into directories, so list the files of each package explicitly and skip the
+# generated swagger clients, which are not kept in the gofmt style of the current Go release.
+gofmt_files :=$(wildcard $(addsuffix /*.go,$(foreach d,$(go_packages_dirs),$(if $(or $(findstring /pkg/scyllaclient/internal,$(d)),$(findstring /pkg/mermaidclient/internal,$(d))),,$(d)))))
 GO_TEST_PACKAGES ?=$(GO_PACKAGES)
 GO_BUILD_PACKAGES ?=./pkg/cmd/...
 GO_BUILD_PACKAGES_EXPANDED ?=$(shell $(GO) list $(GO_BUILD_PACKAGES))
@@ -123,7 +126,7 @@ verify-govet:
 
 verify-gofmt:
 	$(info Running $(GOFMT) $(GOFMT_FLAGS))
-	@output=$$( $(GOFMT) $(GOFMT_FLAGS) $(go_packages_dirs) ); \
+	@output=$$( $(GOFMT) $(GOFMT_FLAGS) $(gofmt_files) ); \
 	if [ -n "$${output}" ]; then \
 		echo "$@ failed - please run \`make update-gofmt\` to fix following files:"; \
 		echo "$${output}"; \
@@ -133,7 +136,7 @@ verify-gofmt:
 
 update-gofmt:
 	$(info Running $(GOFMT) $(GOFMT_FLAGS) -w)
-	@$(GOFMT) $(GOFMT_FLAGS) -w $(go_packages_dirs)
+	@$(GOFMT) $(GOFMT_FLAGS) -w $(gofmt_files)
 .PHONY: update-gofmt
 
 verify-deps:
