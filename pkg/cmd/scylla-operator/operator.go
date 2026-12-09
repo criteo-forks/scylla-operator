@@ -16,6 +16,7 @@ import (
 	"go.uber.org/zap"
 	ctrl "sigs.k8s.io/controller-runtime"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
+	"sigs.k8s.io/controller-runtime/pkg/webhook"
 )
 
 func newOperatorCmd(ctx context.Context, logger log.Logger, level zap.AtomicLevel) *cobra.Command {
@@ -44,6 +45,8 @@ func newOperatorCmd(ctx context.Context, logger log.Logger, level zap.AtomicLeve
 				Scheme:                 scheme,
 				HealthProbeBindAddress: fmt.Sprintf(":%d", naming.ProbePort),
 				Metrics:                metricsserver.Options{BindAddress: fmt.Sprintf(":%d", naming.MetricsPort)},
+				// controller-runtime 0.22 defaults to 9443, the Service and chart target 443.
+				WebhookServer: webhook.NewServer(webhook.Options{Port: 443}),
 			})
 			if err != nil {
 				logger.Fatal(ctx, "unable to create manager", "error", err)
