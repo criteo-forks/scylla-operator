@@ -261,7 +261,7 @@ func TestPodTemplateUpdate_Lifecycle(t *testing.T) {
 	for i := range staleSts.Spec.Template.Spec.Containers {
 		c := &staleSts.Spec.Template.Spec.Containers[i]
 		if c.Name == "scylla" {
-			c.Lifecycle = &corev1.Lifecycle{PreStop: &corev1.Handler{
+			c.Lifecycle = &corev1.Lifecycle{PreStop: &corev1.LifecycleHandler{
 				Exec: &corev1.ExecAction{Command: []string{"/bin/sh", "-c", "old"}},
 			}}
 		}

@@ -305,7 +305,7 @@ func TestReplaceNodeLabelInMemberService(t *testing.T) {
 			Namespace: m.Namespace,
 		},
 	}
-	clientFake := fake.NewFakeClientWithScheme(scheme.Scheme, fakeCluster)
+	clientFake := fake.NewClientBuilder().WithScheme(scheme.Scheme).WithObjects(fakeCluster).Build()
 	kubeClientFake := kubefake.NewSimpleClientset(fakeSeedService)
 
 	cfg := NewForMember(m, kubeClientFake, clientFake, logger)

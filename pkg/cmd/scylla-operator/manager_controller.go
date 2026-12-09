@@ -11,7 +11,6 @@ import (
 
 	"go.uber.org/zap"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/runtime/signals"
 )
 
 func newManagerControllerCmd(ctx context.Context, logger log.Logger, level zap.AtomicLevel) *cobra.Command {
@@ -55,7 +54,7 @@ func newManagerControllerCmd(ctx context.Context, logger log.Logger, level zap.A
 			}
 
 			logger.Info(ctx, "Starting the controller...")
-			if err := mgr.Start(signals.SetupSignalHandler()); err != nil {
+			if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
 				logger.Fatal(ctx, "error launching manager", "mode", "operator", "error", err)
 			}
 		},

@@ -15,7 +15,7 @@ import (
 
 	"go.uber.org/zap"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/runtime/signals"
+	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 )
 
 func newOperatorCmd(ctx context.Context, logger log.Logger, level zap.AtomicLevel) *cobra.Command {
@@ -43,7 +43,7 @@ func newOperatorCmd(ctx context.Context, logger log.Logger, level zap.AtomicLeve
 			mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 				Scheme:                 scheme,
 				HealthProbeBindAddress: fmt.Sprintf(":%d", naming.ProbePort),
-				MetricsBindAddress:     fmt.Sprintf(":%d", naming.MetricsPort),
+				Metrics:                metricsserver.Options{BindAddress: fmt.Sprintf(":%d", naming.MetricsPort)},
 			})
 			if err != nil {
 				logger.Fatal(ctx, "unable to create manager", "error", err)
@@ -76,7 +76,7 @@ func newOperatorCmd(ctx context.Context, logger log.Logger, level zap.AtomicLeve
 			}
 
 			logger.Info(ctx, "Starting the operator...")
-			if err := mgr.Start(signals.SetupSignalHandler()); err != nil {
+			if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
 				logger.Fatal(ctx, "error launching manager", "mode", "operator", "error", err)
 			}
 		},

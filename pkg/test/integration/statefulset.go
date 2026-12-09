@@ -220,7 +220,7 @@ func (s *StatefulSetOperatorStub) CreatePVCs(ctx context.Context, cluster *scyll
 				Spec: corev1.PersistentVolumeClaimSpec{
 					VolumeName:  pv.Name,
 					AccessModes: pv.Spec.AccessModes,
-					Resources: corev1.ResourceRequirements{
+					Resources: corev1.VolumeResourceRequirements{
 						Limits:   pv.Spec.Capacity,
 						Requests: pv.Spec.Capacity,
 					},
