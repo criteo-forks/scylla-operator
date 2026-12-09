@@ -285,6 +285,39 @@ func TestPodTemplateUpdate_Lifecycle(t *testing.T) {
 	}
 }
 
+func TestPodTemplateUpdate_TerminationGracePeriod(t *testing.T) {
+	cluster := unit.NewMultiRackCluster(1)
+	rack := cluster.Spec.Datacenter.Racks[0]
+
+	// Existing racks were created without the field; the apiserver stores the
+	// 30s default.
+	staleSts := clusterresource.StatefulSetForRack(rack, cluster, "image")
+	defaulted := int64(30)
+	staleSts.Spec.Template.Spec.TerminationGracePeriodSeconds = &defaulted
+
+	updated, err := NewPodTemplateUpdateSubAction(cluster, "image").RackUpdated(rack, staleSts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated {
+		t.Fatal("expected defaulted terminationGracePeriodSeconds to be reported as divergence")
+	}
+
+	got := executeAndGet(t, cluster, staleSts)
+	gotGrace := got.Spec.Template.Spec.TerminationGracePeriodSeconds
+	if gotGrace == nil || *gotGrace != clusterresource.ScyllaTerminationGracePeriodSeconds {
+		t.Fatalf("terminationGracePeriodSeconds=%v, want %d", gotGrace, clusterresource.ScyllaTerminationGracePeriodSeconds)
+	}
+
+	updated, err = NewPodTemplateUpdateSubAction(cluster, "image").RackUpdated(rack, got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !updated {
+		t.Fatal("expected no divergence after terminationGracePeriodSeconds was propagated")
+	}
+}
+
 func TestPodTemplateUpdate_VolumesNoopWithDefaultedMode(t *testing.T) {
 	// Simulate the apiserver having defaulted ConfigMap/Secret defaultMode on the
 	// stored STS. The action must NOT see this as a divergence, otherwise it would

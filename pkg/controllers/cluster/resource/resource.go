@@ -22,6 +22,13 @@ import (
 const (
 	officialScyllaRepo             = "scylladb/scylla"
 	officialScyllaManagerAgentRepo = "scylladb/scylla-manager-agent"
+
+	// ScyllaTerminationGracePeriodSeconds bounds how long the kubelet waits
+	// for the preStop hook and Scylla shutdown before sending SIGKILL. The
+	// 30s Kubernetes default is shorter than a shutdown under load, and a
+	// SIGKILL loses writes acknowledged since the last periodic commitlog
+	// sync.
+	ScyllaTerminationGracePeriodSeconds int64 = 300
 )
 
 func HeadlessServiceForCluster(c *scyllav1.ScyllaCluster) *corev1.Service {
@@ -182,8 +189,9 @@ func StatefulSetForRack(r scyllav1.RackSpec, c *scyllav1.ScyllaCluster, sidecarI
 					},
 				},
 				Spec: corev1.PodSpec{
-					HostNetwork: c.Spec.Network.HostNetworking,
-					DNSPolicy:   c.Spec.Network.GetDNSPolicy(),
+					HostNetwork:                   c.Spec.Network.HostNetworking,
+					DNSPolicy:                     c.Spec.Network.GetDNSPolicy(),
+					TerminationGracePeriodSeconds: int64Ptr(ScyllaTerminationGracePeriodSeconds),
 					Volumes: []corev1.Volume{
 						{
 							Name: "shared",
@@ -554,4 +562,8 @@ func GetIpFromService(svc *corev1.Service, c *scyllav1.ScyllaCluster) (string, e
 	}
 
 	return ip, nil
+}
+
+func int64Ptr(v int64) *int64 {
+	return &v
 }

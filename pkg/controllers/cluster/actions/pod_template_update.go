@@ -29,6 +29,7 @@ const (
 //   - Per-container VolumeMounts, matched by container name
 //   - Per-container Lifecycle (e.g. preStop hook), matched by container name
 //   - Pod Volumes (operator-managed base volumes + spec.Volumes)
+//   - TerminationGracePeriodSeconds
 //
 // Image-related fields are intentionally out of scope: SidecarUpgrade and the
 // version-upgrade action own those and run earlier in nextAction. Network mode
@@ -72,6 +73,13 @@ func (a *PodTemplateUpdate) Update(rack scyllav1.RackSpec, sts *appsv1.StatefulS
 	// supports removing volumes the user dropped from the spec. defaultMode that
 	// the apiserver fills in on read-back is reconciled away by volumesDiverge.
 	actualSpec.Volumes = deepCopyVolumes(wantSpec.Volumes)
+
+	if wantSpec.TerminationGracePeriodSeconds != nil {
+		v := *wantSpec.TerminationGracePeriodSeconds
+		actualSpec.TerminationGracePeriodSeconds = &v
+	} else {
+		actualSpec.TerminationGracePeriodSeconds = nil
+	}
 
 	// Force RollingUpdate so the mutation actually rolls pods. The STS may have
 	// been left in OnDelete by a previously crashed version-upgrade action; the
@@ -139,6 +147,12 @@ func managedPodTemplateDiverged(actual, desired *appsv1.StatefulSet) bool {
 		return true
 	}
 	if volumesDiverge(actualSpec.Volumes, wantSpec.Volumes) {
+		return true
+	}
+	// The apiserver defaults a nil value to 30 on read-back, so only compare
+	// when the desired template sets it, to avoid a permanent divergence.
+	if wantSpec.TerminationGracePeriodSeconds != nil &&
+		!apiequality.Semantic.DeepEqual(actualSpec.TerminationGracePeriodSeconds, wantSpec.TerminationGracePeriodSeconds) {
 		return true
 	}
 	// If a previous upgrade left the STS in OnDelete, a template mutation would
