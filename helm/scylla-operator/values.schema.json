@@ -11,6 +11,9 @@
         "image": {
             "type": "object",
             "properties": {
+                "name": {
+                    "type": "string"
+                },
                 "pullPolicy": {
                     "type": "string"
                 },
@@ -33,6 +36,9 @@
         },
         "nodeSelector": {
             "type": "object"
+        },
+        "rackFromNode": {
+            "type": "boolean"
         },
         "resources": {
             "type": "object",

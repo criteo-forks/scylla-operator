@@ -6,6 +6,8 @@ fullnameOverride: ""
 # Allows to customize Scylla Operator image
 image:
   repository: scylladb
+  # Image name, the image is pulled from repository/name:tag
+  name: scylla-operator
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
   tag: ""
@@ -14,6 +16,9 @@ imagePullSecrets: []
 
 # Scylla Operator log level, allowed values are: error,warn,info,debug,trace
 logLevel: debug
+# Take the rack of Scylla members from node labels instead of pod labels.
+# The operator passes this setting to the Scylla sidecars.
+rackFromNode: true
 # Resources allocated to Scylla Operator pods
 resources:
   limits:

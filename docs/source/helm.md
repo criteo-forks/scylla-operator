@@ -74,10 +74,11 @@ fullfill your needs. In [Kubernetes documentation](https://kubernetes.io/docs/co
 can read more about different pull policies.
 
 Image URL will be composed based on these fields in follwing pattern:
-`repository/scylla-operator:tag`
+`repository/name:tag`
 ```yaml
 image:
   repository: scylladb
+  name: scylla-operator
   pullPolicy: IfNotPresent
   tag: ""
 ```
