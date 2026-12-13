@@ -5,6 +5,14 @@
         "affinity": {
             "type": "object"
         },
+        "crds": {
+            "type": "object",
+            "properties": {
+                "install": {
+                    "type": "boolean"
+                }
+            }
+        },
         "fullnameOverride": {
             "type": "string"
         },

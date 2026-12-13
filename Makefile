@@ -215,6 +215,7 @@ manifests:
 	controller-gen $(CRD_OPTIONS) paths="$(GO_PACKAGES)" output:crd:dir=config/operator/crd/bases \
 	rbac:roleName=manager-role output:rbac:artifacts:config=config/operator/rbac \
 	webhook output:webhook:artifacts:config=config/operator/webhook
+	cp config/operator/crd/bases/scylla.scylladb.com_scyllaclusters.yaml helm/scylla-operator/files/
 
 	controller-gen $(CRD_OPTIONS) paths="./pkg/controllers/manager" rbac:roleName=manager-role output:rbac:artifacts:config=config/manager/rbac
 	kustomize build config/operator/default > examples/common/operator.yaml

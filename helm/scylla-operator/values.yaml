@@ -19,6 +19,11 @@ logLevel: debug
 # Take the rack of Scylla members from node labels instead of pod labels.
 # The operator passes this setting to the Scylla sidecars.
 rackFromNode: true
+crds:
+  # Install the ScyllaCluster CRD with this release. Only one release per
+  # Kubernetes cluster can install it. helm uninstall keeps the CRD.
+  install: true
+
 # Resources allocated to Scylla Operator pods
 resources:
   limits:

@@ -112,6 +112,21 @@ webhook:
   certificateSecretName: ""
 ```
 
+#### crds
+
+The chart installs the ScyllaCluster CRD and upgrades it with the release. Only one release per Kubernetes
+cluster can install it: set `install` to `false` on any other release of the chart.
+The CRD carries the `helm.sh/resource-policy: keep` annotation, so `helm uninstall` leaves it in place
+(deleting the CRD would delete every ScyllaCluster).
+
+```yaml
+crds:
+  install: true
+```
+
+A CRD created outside of Helm (for example with `kubectl apply`) belongs to no release, and Helm refuses to
+install it again. Adopt it once with `helm upgrade --install --take-ownership` (Helm 3.17 or later).
+
 #### Customization
 
 You can customize all these fields and others by providing file containing desired values.
@@ -335,3 +350,6 @@ helm uninstall scylla -n scylla
 helm uninstall scylla-manager -n scylla-manager
 helm uninstall scylla-operator -n scylla-operator
 ```
+
+The ScyllaCluster CRD stays installed. Remove it with
+`kubectl delete crd scyllaclusters.scylla.scylladb.com` once no ScyllaCluster is left.
