@@ -48,6 +48,10 @@
         "rackFromNode": {
             "type": "boolean"
         },
+        "replicas": {
+            "type": "integer",
+            "minimum": 0
+        },
         "resources": {
             "type": "object",
             "properties": {
@@ -74,6 +78,13 @@
                     }
                 }
             }
+        },
+        "scope": {
+            "type": "string",
+            "enum": [
+                "global",
+                "namespace"
+            ]
         },
         "serviceAccount": {
             "type": "object",

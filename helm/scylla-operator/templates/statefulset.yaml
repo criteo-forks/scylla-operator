@@ -6,6 +6,7 @@ metadata:
   labels:
     {{- include "scylla-operator.labels" . | nindent 4 }}
 spec:
+  replicas: {{ .Values.replicas }}
   selector:
     matchLabels:
     {{- include "scylla-operator.selectorLabels" . | nindent 6 }}
@@ -24,6 +25,9 @@ spec:
         - args:
             - operator
             - --log-level={{ .Values.logLevel }}
+            {{- if eq .Values.scope "namespace" }}
+            - --watch-namespace={{ .Release.Namespace }}
+            {{- end }}
           env:
             - name: POD_NAME
               valueFrom:

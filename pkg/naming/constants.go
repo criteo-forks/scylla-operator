@@ -52,10 +52,11 @@ const (
 
 // Environment Variables
 const (
-	EnvVarEnvVarPodName = "POD_NAME"
-	EnvVarPodNamespace  = "POD_NAMESPACE"
-	EnvVarCPU           = "CPU"
-	EnvVarRackFromNode  = "RACK_FROM_NODE"
+	EnvVarEnvVarPodName  = "POD_NAME"
+	EnvVarPodNamespace   = "POD_NAMESPACE"
+	EnvVarCPU            = "CPU"
+	EnvVarRackFromNode   = "RACK_FROM_NODE"
+	EnvVarWatchNamespace = "WATCH_NAMESPACE"
 )
 
 // Recorder Values

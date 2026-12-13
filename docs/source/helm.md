@@ -127,6 +127,41 @@ crds:
 A CRD created outside of Helm (for example with `kubectl apply`) belongs to no release, and Helm refuses to
 install it again. Adopt it once with `helm upgrade --install --take-ownership` (Helm 3.17 or later).
 
+#### scope and replicas
+
+`scope` decides which ScyllaClusters the operator manages, and where it gets permissions:
+
+* `global` (default): the operator manages the ScyllaClusters of every namespace. Its permissions apply to the
+  whole Kubernetes cluster.
+* `namespace`: the operator only manages the ScyllaClusters of its release namespace, and only has permissions
+  in that namespace. This lets you run one release per namespace. Its webhook configurations are named after
+  the namespace and only apply to it.
+  The operator cannot read Nodes and PersistentVolumes, which do not belong to a namespace, so the
+  ScyllaClusters of that namespace must keep `spec.automaticOrphanedNodeCleanup` set to `false`.
+
+`replicas` sets the number of operator pods.
+
+```yaml
+replicas: 1
+scope: global
+```
+
+To move from one global operator to one operator per namespace:
+
+1. Scale the global release down and keep it for the CRD: `replicas: 0`, `crds.install: true`, and
+   `webhook.enabled: false`, as no pod would answer its webhooks.
+   A global operator with pods must never run next to namespace releases: both would manage the same
+   ScyllaClusters.
+2. Install one release in each namespace that holds ScyllaClusters, with `scope: namespace` and
+   `crds.install: false`. The namespace needs the image pull secrets listed in `imagePullSecrets`.
+
+```shell
+helm upgrade --install scylla-operator scylla/scylla-operator --namespace scylla-operator \
+  --set replicas=0,webhook.enabled=false
+helm upgrade --install scylla-operator scylla/scylla-operator --namespace my-scylla \
+  --set scope=namespace,crds.install=false
+```
+
 #### Customization
 
 You can customize all these fields and others by providing file containing desired values.

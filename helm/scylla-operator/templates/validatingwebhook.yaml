@@ -5,7 +5,7 @@ metadata:
   annotations:
     cert-manager.io/inject-ca-from: {{ .Release.Namespace }}/{{ include "scylla-operator.certificateName" . }}
   creationTimestamp: null
-  name: scylla-operator-validating-webhook-configuration
+  name: {{ if eq .Values.scope "namespace" }}{{ .Release.Namespace }}-{{ end }}scylla-operator-validating-webhook-configuration
 webhooks:
 - clientConfig:
     caBundle: Cg==
@@ -18,6 +18,11 @@ webhooks:
   sideEffects: None
   failurePolicy: Fail
   name: webhook.scylla.scylladb.com
+  {{- if eq .Values.scope "namespace" }}
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: {{ .Release.Namespace }}
+  {{- end }}
   rules:
   - apiGroups:
     - scylla.scylladb.com

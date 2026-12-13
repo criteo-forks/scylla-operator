@@ -43,6 +43,7 @@ func newOperatorCmd(ctx context.Context, logger log.Logger, level zap.AtomicLeve
 			// Create a new Cmd to provide shared dependencies and start components
 			mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 				Scheme:                 scheme,
+				Cache:                  opts.CacheOptions(),
 				HealthProbeBindAddress: fmt.Sprintf(":%d", naming.ProbePort),
 				Metrics:                metricsserver.Options{BindAddress: fmt.Sprintf(":%d", naming.MetricsPort)},
 				// controller-runtime 0.22 defaults to 9443, the Service and chart target 443.
