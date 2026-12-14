@@ -5,12 +5,23 @@
         "affinity": {
             "type": "object"
         },
+        "crds": {
+            "type": "object",
+            "properties": {
+                "install": {
+                    "type": "boolean"
+                }
+            }
+        },
         "fullnameOverride": {
             "type": "string"
         },
         "image": {
             "type": "object",
             "properties": {
+                "name": {
+                    "type": "string"
+                },
                 "pullPolicy": {
                     "type": "string"
                 },
@@ -33,6 +44,13 @@
         },
         "nodeSelector": {
             "type": "object"
+        },
+        "rackFromNode": {
+            "type": "boolean"
+        },
+        "replicas": {
+            "type": "integer",
+            "minimum": 0
         },
         "resources": {
             "type": "object",
@@ -60,6 +78,13 @@
                     }
                 }
             }
+        },
+        "scope": {
+            "type": "string",
+            "enum": [
+                "global",
+                "namespace"
+            ]
         },
         "serviceAccount": {
             "type": "object",

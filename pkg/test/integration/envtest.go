@@ -28,6 +28,7 @@ import (
 	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
@@ -71,6 +72,7 @@ type TestEnvironment struct {
 type option struct {
 	pollRetryInterval time.Duration
 	pollTimeout       time.Duration
+	cacheOptions      cache.Options
 }
 
 type EnvOption func(*option)
@@ -84,6 +86,13 @@ func WithPollRetryInterval(interval time.Duration) func(*option) {
 func WithPollTimeout(timeout time.Duration) func(*option) {
 	return func(o *option) {
 		o.pollTimeout = timeout
+	}
+}
+
+// WithCacheOptions sets the cache options of the manager, for example to watch one namespace.
+func WithCacheOptions(cacheOptions cache.Options) func(*option) {
+	return func(o *option) {
+		o.cacheOptions = cacheOptions
 	}
 }
 
@@ -111,6 +120,7 @@ func NewTestEnvironment(logger log.Logger, options ...EnvOption) (*TestEnvironme
 
 	mgrOptions := manager.Options{
 		Scheme:  scheme.Scheme,
+		Cache:   envOpts.cacheOptions,
 		Metrics: metricsserver.Options{BindAddress: "0"},
 		WebhookServer: webhook.NewServer(webhook.Options{
 			CertDir: env.WebhookInstallOptions.LocalServingCertDir,

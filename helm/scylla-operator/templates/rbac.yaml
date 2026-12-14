@@ -20,11 +20,20 @@ imagePullSecrets:
 {{- end }}
 
 ---
+{{- /*
+In namespace scope the operator gets a Role in the release namespace. It has
+no access to Nodes and PersistentVolumes, which only the automatic orphaned
+node cleanup reads: ScyllaClusters must keep automaticOrphanedNodeCleanup false.
+*/}}
+{{- $namespaced := eq .Values.scope "namespace" }}
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
+kind: {{ if $namespaced }}Role{{ else }}ClusterRole{{ end }}
 metadata:
   creationTimestamp: null
   name: scylla-operator-manager-role
+  {{- if $namespaced }}
+  namespace: {{ .Release.Namespace }}
+  {{- end }}
 rules:
   - apiGroups:
       - ""
@@ -34,6 +43,7 @@ rules:
       - create
       - patch
       - update
+  {{- if not $namespaced }}
   - apiGroups:
       - ""
     resources:
@@ -42,6 +52,7 @@ rules:
       - get
       - list
       - watch
+  {{- end }}
   - apiGroups:
       - ""
     resources:
@@ -53,6 +64,7 @@ rules:
       - update
       - watch
       - patch
+  {{- if not $namespaced }}
   - apiGroups:
       - ""
     resources:
@@ -61,6 +73,7 @@ rules:
       - get
       - list
       - watch
+  {{- end }}
   - apiGroups:
       - ""
     resources:
@@ -126,12 +139,15 @@ rules:
       - watch
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
+kind: {{ if $namespaced }}RoleBinding{{ else }}ClusterRoleBinding{{ end }}
 metadata:
   name: scylla-operator-manager-rolebinding
+  {{- if $namespaced }}
+  namespace: {{ .Release.Namespace }}
+  {{- end }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
+  kind: {{ if $namespaced }}Role{{ else }}ClusterRole{{ end }}
   name: scylla-operator-manager-role
 subjects:
   - kind: ServiceAccount

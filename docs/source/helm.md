@@ -74,10 +74,11 @@ fullfill your needs. In [Kubernetes documentation](https://kubernetes.io/docs/co
 can read more about different pull policies.
 
 Image URL will be composed based on these fields in follwing pattern:
-`repository/scylla-operator:tag`
+`repository/name:tag`
 ```yaml
 image:
   repository: scylladb
+  name: scylla-operator
   pullPolicy: IfNotPresent
   tag: ""
 ```
@@ -109,6 +110,56 @@ whether you want to provide your own certificate.
 webhook:
   createSelfSignedCertificate: true
   certificateSecretName: ""
+```
+
+#### crds
+
+The chart installs the ScyllaCluster CRD and upgrades it with the release. Only one release per Kubernetes
+cluster can install it: set `install` to `false` on any other release of the chart.
+The CRD carries the `helm.sh/resource-policy: keep` annotation, so `helm uninstall` leaves it in place
+(deleting the CRD would delete every ScyllaCluster).
+
+```yaml
+crds:
+  install: true
+```
+
+A CRD created outside of Helm (for example with `kubectl apply`) belongs to no release, and Helm refuses to
+install it again. Adopt it once with `helm upgrade --install --take-ownership` (Helm 3.17 or later).
+
+#### scope and replicas
+
+`scope` decides which ScyllaClusters the operator manages, and where it gets permissions:
+
+* `global` (default): the operator manages the ScyllaClusters of every namespace. Its permissions apply to the
+  whole Kubernetes cluster.
+* `namespace`: the operator only manages the ScyllaClusters of its release namespace, and only has permissions
+  in that namespace. This lets you run one release per namespace. Its webhook configurations are named after
+  the namespace and only apply to it.
+  The operator cannot read Nodes and PersistentVolumes, which do not belong to a namespace, so the
+  ScyllaClusters of that namespace must keep `spec.automaticOrphanedNodeCleanup` set to `false`.
+
+`replicas` sets the number of operator pods.
+
+```yaml
+replicas: 1
+scope: global
+```
+
+To move from one global operator to one operator per namespace:
+
+1. Scale the global release down and keep it for the CRD: `replicas: 0`, `crds.install: true`, and
+   `webhook.enabled: false`, as no pod would answer its webhooks.
+   A global operator with pods must never run next to namespace releases: both would manage the same
+   ScyllaClusters.
+2. Install one release in each namespace that holds ScyllaClusters, with `scope: namespace` and
+   `crds.install: false`. The namespace needs the image pull secrets listed in `imagePullSecrets`.
+
+```shell
+helm upgrade --install scylla-operator scylla/scylla-operator --namespace scylla-operator \
+  --set replicas=0,webhook.enabled=false
+helm upgrade --install scylla-operator scylla/scylla-operator --namespace my-scylla \
+  --set scope=namespace,crds.install=false
 ```
 
 #### Customization
@@ -334,3 +385,6 @@ helm uninstall scylla -n scylla
 helm uninstall scylla-manager -n scylla-manager
 helm uninstall scylla-operator -n scylla-operator
 ```
+
+The ScyllaCluster CRD stays installed. Remove it with
+`kubectl delete crd scyllaclusters.scylla.scylladb.com` once no ScyllaCluster is left.
