@@ -19,6 +19,7 @@ import (
 	"github.com/scylladb/go-log"
 	scyllav1 "github.com/scylladb/scylla-operator/pkg/api/v1"
 	utilyaml "github.com/scylladb/scylla-operator/pkg/util/yaml"
+	admissionv1 "k8s.io/api/admissionregistration/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -29,6 +30,8 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
+	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
+	"sigs.k8s.io/controller-runtime/pkg/webhook"
 )
 
 var (
@@ -107,10 +110,12 @@ func NewTestEnvironment(logger log.Logger, options ...EnvOption) (*TestEnvironme
 	}
 
 	mgrOptions := manager.Options{
-		Scheme:             scheme.Scheme,
-		MetricsBindAddress: "0",
-		CertDir:            env.WebhookInstallOptions.LocalServingCertDir,
-		Port:               env.WebhookInstallOptions.LocalServingPort,
+		Scheme:  scheme.Scheme,
+		Metrics: metricsserver.Options{BindAddress: "0"},
+		WebhookServer: webhook.NewServer(webhook.Options{
+			CertDir: env.WebhookInstallOptions.LocalServingCertDir,
+			Port:    env.WebhookInstallOptions.LocalServingPort,
+		}),
 	}
 
 	mgr, err := ctrl.NewManager(env.Config, mgrOptions)
@@ -140,7 +145,7 @@ const (
 	validatingWebhookKind = "ValidatingWebhookConfiguration"
 )
 
-func appendWebhookConfiguration(mutatingWebhooks []runtime.Object, validatingWebhooks []runtime.Object, configyamlFile io.Reader, tag string) ([]runtime.Object, []runtime.Object, error) {
+func appendWebhookConfiguration(mutatingWebhooks []*admissionv1.MutatingWebhookConfiguration, validatingWebhooks []*admissionv1.ValidatingWebhookConfiguration, configyamlFile io.Reader, tag string) ([]*admissionv1.MutatingWebhookConfiguration, []*admissionv1.ValidatingWebhookConfiguration, error) {
 	objs, err := utilyaml.ToUnstructured(configyamlFile)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "parse yaml")
@@ -149,17 +154,26 @@ func appendWebhookConfiguration(mutatingWebhooks []runtime.Object, validatingWeb
 	for i := range objs {
 		o := objs[i]
 		if o.GetKind() == mutatingWebhookKind {
-			mutatingWebhooks = append(mutatingWebhooks, &o)
+			m := &admissionv1.MutatingWebhookConfiguration{}
+			if err := runtime.DefaultUnstructuredConverter.FromUnstructured(o.Object, m); err != nil {
+				return nil, nil, errors.Wrap(err, "convert mutating webhook configuration")
+			}
+			mutatingWebhooks = append(mutatingWebhooks, m)
 		}
 		if o.GetKind() == validatingWebhookKind {
-			validatingWebhooks = append(validatingWebhooks, &o)
+			v := &admissionv1.ValidatingWebhookConfiguration{}
+			if err := runtime.DefaultUnstructuredConverter.FromUnstructured(o.Object, v); err != nil {
+				return nil, nil, errors.Wrap(err, "convert validating webhook configuration")
+			}
+			validatingWebhooks = append(validatingWebhooks, v)
 		}
 	}
 	return mutatingWebhooks, validatingWebhooks, err
 }
 
 func initializeWebhookInEnvironment() error {
-	var validatingWebhooks, mutatingWebhooks []runtime.Object
+	var validatingWebhooks []*admissionv1.ValidatingWebhookConfiguration
+	var mutatingWebhooks []*admissionv1.MutatingWebhookConfiguration
 
 	root := rootPath()
 	configyamlFile, err := ioutil.ReadFile(filepath.Join(root, "config", "operator", "webhook", "manifests.yaml"))
@@ -185,7 +199,7 @@ func initializeWebhookInEnvironment() error {
 func (t *TestEnvironment) StartManager(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	t.cancel = cancel
-	return t.Manager.Start(ctx.Done())
+	return t.Manager.Start(ctx)
 }
 
 func (t *TestEnvironment) WaitForWebhooks() {

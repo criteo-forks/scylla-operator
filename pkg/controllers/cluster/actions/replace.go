@@ -15,7 +15,6 @@ import (
 	"github.com/scylladb/scylla-operator/pkg/naming"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -193,7 +192,7 @@ func (a *RackReplaceNode) replaceNode(ctx context.Context, state *State, member 
 		if len(p.Finalizers) != 0 {
 			// Remove finalizer, which will wait until pod is deleted.
 			// We want to delete pod anyway, so it's better to delete pvc immediately.
-			if err := cc.Patch(ctx, pvc, util.StrategicMergePatchFunc(func(_ runtime.Object) ([]byte, error) {
+			if err := cc.Patch(ctx, pvc, util.StrategicMergePatchFunc(func(_ client.Object) ([]byte, error) {
 				return []byte(fmt.Sprintf(`{"metadata":{"$patch":"replace","finalizers":[],"name":"%s","uid":"%s"}}`, p.Name, p.UID)), nil
 			})); err != nil {
 				return false, errors.Wrap(err, "clear PVC finalizers")

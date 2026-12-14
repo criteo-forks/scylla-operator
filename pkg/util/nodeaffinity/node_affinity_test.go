@@ -71,7 +71,7 @@ func TestNodeSelectorMatch(t *testing.T) {
 			}},
 			wantErr: apierrors.NewAggregate([]error{
 				errors.New(`unexpected number of value (2) for node field selector operator "In"`),
-				errors.New(`invalid label key "invalid key": name part must consist of alphanumeric characters, '-', '_' or '.', and must start and end with an alphanumeric character (e.g. 'MyName',  or 'my.name',  or '123-abc', regex used for validation is '([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]')`),
+				errors.New(`key: Invalid value: "invalid key": name part must consist of alphanumeric characters, '-', '_' or '.', and must start and end with an alphanumeric character (e.g. 'MyName',  or 'my.name',  or '123-abc', regex used for validation is '([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]')`),
 			}),
 		},
 		{
@@ -136,7 +136,7 @@ func TestNodeSelectorMatch(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			nodeSelector, err := NewNodeSelector(&tt.nodeSelector)
-			if !reflect.DeepEqual(err, tt.wantErr) {
+			if !sameError(err, tt.wantErr) {
 				t.Fatalf("NewNodeSelector returned error %q, want %q", err, tt.wantErr)
 			}
 			if tt.wantErr != nil {
@@ -199,7 +199,7 @@ func TestPreferredSchedulingTermsScore(t *testing.T) {
 			},
 			wantErr: apierrors.NewAggregate([]error{
 				errors.New(`unexpected number of value (2) for node field selector operator "In"`),
-				errors.New(`invalid label key "invalid key": name part must consist of alphanumeric characters, '-', '_' or '.', and must start and end with an alphanumeric character (e.g. 'MyName',  or 'my.name',  or '123-abc', regex used for validation is '([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]')`),
+				errors.New(`key: Invalid value: "invalid key": name part must consist of alphanumeric characters, '-', '_' or '.', and must start and end with an alphanumeric character (e.g. 'MyName',  or 'my.name',  or '123-abc', regex used for validation is '([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]')`),
 			}),
 		},
 		{
@@ -259,7 +259,7 @@ func TestPreferredSchedulingTermsScore(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			prefSchedTerms, err := NewPreferredSchedulingTerms(tt.prefSchedTerms)
-			if !reflect.DeepEqual(err, tt.wantErr) {
+			if !sameError(err, tt.wantErr) {
 				t.Fatalf("NewPreferredSchedulingTerms returned error %q, want %q", err, tt.wantErr)
 			}
 			if tt.wantErr != nil {
@@ -335,4 +335,14 @@ func TestNodeSelectorRequirementsAsSelector(t *testing.T) {
 			t.Errorf("[%v]expected:\n\t%+v\nbut got:\n\t%+v", i, tc.out, out)
 		}
 	}
+}
+
+// sameError compares errors by nil-ness and message. Validation errors from
+// apimachinery are typed, so reflect.DeepEqual can't match them against
+// errors.New values with the same text.
+func sameError(got, want error) bool {
+	if got == nil || want == nil {
+		return got == nil && want == nil
+	}
+	return got.Error() == want.Error()
 }

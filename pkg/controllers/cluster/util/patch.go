@@ -9,10 +9,10 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/strategicpatch"
 	"k8s.io/client-go/kubernetes"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // UpgradeStatefulSetScyllaImage attempts to set the image of a StatefulSet
@@ -103,7 +103,7 @@ func PatchService(ctx context.Context, old, new *corev1.Service, kubeClient kube
 }
 
 // The StrategicMergePatchFunc type is an adapter to allow the use of ordinary functions as Strategic Merge Patch.
-type StrategicMergePatchFunc func(obj runtime.Object) ([]byte, error)
+type StrategicMergePatchFunc func(obj client.Object) ([]byte, error)
 
 // Type returns PatchType of Strategic Merge Patch
 func (f StrategicMergePatchFunc) Type() types.PatchType {
@@ -111,6 +111,6 @@ func (f StrategicMergePatchFunc) Type() types.PatchType {
 }
 
 // Data returns the raw data representing the patch.
-func (f StrategicMergePatchFunc) Data(obj runtime.Object) ([]byte, error) {
+func (f StrategicMergePatchFunc) Data(obj client.Object) ([]byte, error) {
 	return f(obj)
 }

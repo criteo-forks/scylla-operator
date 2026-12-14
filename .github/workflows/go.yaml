@@ -27,43 +27,43 @@ defaults:
     shell: bash
 
 env:
-  go_version: 1.15.7
+  go_version: 1.25.14
   repo_ref: docker.io/scylladb/scylla-operator
 
 jobs:
   verify:
     name: Verify
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-24.04
     steps:
     - name: Setup go
-      uses: actions/setup-go@v2
+      uses: actions/setup-go@v5
       with:
         go-version: ${{ env.go_version }}
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
     - name: Verify
       run: make verify --warn-undefined-variables
 
   verify-deps:
     name: Verify dependencies
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-24.04
     steps:
     - name: Setup go
-      uses: actions/setup-go@v2
+      uses: actions/setup-go@v5
       with:
         go-version: ${{ env.go_version }}
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
     - name: Verify dependencies
       run: make verify-deps --warn-undefined-variables
 
   build-and-test:
     name: Build and test
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-24.04
     steps:
     - name: Setup go
-      uses: actions/setup-go@v2
+      uses: actions/setup-go@v5
       with:
         go-version: ${{ env.go_version }}
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
     - name: Build
       run: make --warn-undefined-variables
     - name: Make sure new unit tests aren't flaky
@@ -73,42 +73,40 @@ jobs:
     - name: Test
       run: make test --warn-undefined-variables
 
-#   test-integration:
-#     name: Test integration
-#     runs-on: ubuntu-20.04
-#     steps:
-#     - name: Setup go
-#       uses: actions/setup-go@v2
-#       with:
-#         go-version: ${{ env.go_version }}
-#     - name: Export GOPATH
-#       run: echo "GOPATH=$( go env GOPATH )" | tee -a ${GITHUB_ENV}
-#     - uses: actions/checkout@v2
-#     - name: Install python3 deps
-#       run: pip3 install requests
-# #   TODO: Consider cache removal. Caching means that jobs and periodis won't be able to verify that external depepndencies are still present and working.
-#     - name: Cache tools
-#       id: cache-tools
-#       uses: actions/cache@v2
-#       with:
-#         path: ${{ format('{0}/bin', env.GOPATH) }}
-#         key: ${{ runner.os }}-${{ hashFiles('./install-dependencies.sh') }}
-#     - name: Install deps
-#       if: ${{ steps['cache-tools'].outputs['cache-hit'] != 'true' }}
-#       run: ./install-dependencies.sh
-#     - name: Tolerate flakes on promotion jobs
-#       if: ${{ github.event_name != 'pull_request' }}
-#       run: |
-#         echo "GO_TEST_EXTRA_ARGS=-ginkgo.flakeAttempts=5" | tee -a ${GITHUB_ENV}
-#     - name: Test integration
-#       run: make test-integration --warn-undefined-variables
+  test-integration:
+    name: Test integration
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Setup go
+      uses: actions/setup-go@v5
+      with:
+        go-version: ${{ env.go_version }}
+    - name: Export GOPATH
+      run: echo "GOPATH=$( go env GOPATH )" | tee -a ${GITHUB_ENV}
+    - uses: actions/checkout@v4
+# TODO: Consider cache removal. Caching means that jobs and periodics won't be able to verify that external dependencies are still present and working.
+    - name: Cache tools
+      id: cache-tools
+      uses: actions/cache@v4
+      with:
+        path: ${{ format('{0}/bin', env.GOPATH) }}
+        key: ${{ runner.os }}-${{ hashFiles('./install-dependencies.sh') }}
+    - name: Install deps
+      if: ${{ steps['cache-tools'].outputs['cache-hit'] != 'true' }}
+      run: ./install-dependencies.sh
+    - name: Tolerate flakes on promotion jobs
+      if: ${{ github.event_name != 'pull_request' }}
+      run: |
+        echo "GO_TEST_EXTRA_ARGS=-ginkgo.flakeAttempts=5" | tee -a ${GITHUB_ENV}
+    - name: Test integration
+      run: make test-integration --warn-undefined-variables
 
   images:
     name: Build images
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-24.04
     steps:
-    - uses: actions/checkout@v2
-    - uses: docker/build-push-action@v2
+    - uses: actions/checkout@v4
+    - uses: docker/build-push-action@v6
       with:
         context: .
         file: ./Dockerfile
@@ -122,7 +120,7 @@ jobs:
   # Dummy step for different propromotion jobs to depend on
   success:
     name: All tests successfull
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-24.04
     needs:
     - verify
     - verify-deps
@@ -136,11 +134,11 @@ jobs:
 
   promote:
     name: Promote artifacts
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-24.04
     needs: [success]
     if: ${{ github.event_name != 'pull_request' }}
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
       with:
         # Helm Chart version needs to be semantic, we need tags in checked out repo to determine latest one.
         fetch-depth: 0
@@ -157,13 +155,13 @@ jobs:
         echo "IMAGE_TAG=${IMAGE_TAG}" | tee -a ${GITHUB_ENV}
         echo "HELM_CHART_VERSION_SUFFIX=-${IMAGE_TAG}" | tee -a ${GITHUB_ENV}
     - name: Login to DockerHub
-      uses: docker/login-action@v1
+      uses: docker/login-action@v3
       with:
         username: ${{ secrets.DOCKERHUB_USERNAME }}
         password: ${{ secrets.DOCKERHUB_TOKEN }}
     # TODO: use the same image sha from images step - has to match what we used for e2e
     - name: Publish container image
-      uses: docker/build-push-action@v2
+      uses: docker/build-push-action@v6
       with:
         context: .
         file: ./Dockerfile

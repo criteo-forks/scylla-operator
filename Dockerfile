@@ -2,14 +2,15 @@
 FROM docker.io/library/ubuntu:20.04 AS builder
 SHELL ["/bin/bash", "-euEo", "pipefail", "-c"]
 ENV GOPATH=/go \
-    GOROOT=/usr/local/go \
-# Enable madvdontneed=1, for golang < 1.16 https://github.com/golang/go/issues/42330
-    GODEBUG=madvdontneed=1
+    GOROOT=/usr/local/go
 ENV PATH=$PATH:$GOROOT/bin:$GOPATH/bin
 RUN apt-get update; \
     apt-get install -y build-essential git curl; \
     apt-get clean; \
-    curl --fail -L https://storage.googleapis.com/golang/go1.15.7.linux-amd64.tar.gz | tar -C /usr/local -xzf -
+    curl --fail -L -o /tmp/go.tar.gz https://go.dev/dl/go1.25.14.linux-amd64.tar.gz; \
+    echo "a21ae5633a269bcd7e90cf767e48225633795e99d831742cbf3397064fee7712  /tmp/go.tar.gz" | sha256sum -c -; \
+    tar -C /usr/local -xzf /tmp/go.tar.gz; \
+    rm /tmp/go.tar.gz
 WORKDIR /go/src/github.com/scylladb/scylla-operator
 COPY . .
 RUN make build --warn-undefined-variables

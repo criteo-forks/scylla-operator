@@ -230,7 +230,7 @@ var _ = Describe("Cluster controller", func() {
 			rack := scylla.Spec.Datacenter.Racks[0]
 			for _, replicas := range testEnv.ClusterScaleSteps(rack.Members) {
 				Expect(testEnv.AssertRackScaled(ctx, rack, scylla, replicas)).To(Succeed())
-				Expect(sstStub.CreatePods(ctx, scylla, false)).To(Succeed())
+				Expect(sstStub.CreatePods(ctx, scylla, false, withPodIP)).To(Succeed())
 				Expect(sstStub.CreatePVCs(ctx, scylla)).To(Succeed())
 			}
 		})
@@ -247,7 +247,7 @@ var _ = Describe("Cluster controller", func() {
 			Expect(services).To(Not(BeEmpty()))
 
 			serviceToReplace := services[0]
-			replacedServiceIP := serviceToReplace.Spec.ClusterIP
+			replacedServiceIP := serviceToReplace.Labels[naming.IpLabel]
 
 			serviceToReplace.Labels[naming.ReplaceLabel] = ""
 			Expect(testEnv.Update(ctx, &serviceToReplace)).To(Succeed())
@@ -284,7 +284,7 @@ var _ = Describe("Cluster controller", func() {
 			}, shortWait).Should(HaveLen(int(rack.Members - 1)))
 
 			By("When new pod is scheduled")
-			Expect(sstStub.CreatePods(ctx, scylla, false)).To(Succeed())
+			Expect(sstStub.CreatePods(ctx, scylla, false, withPodIP)).To(Succeed())
 
 			By("New service should be created with replace label pointing to old one")
 			Eventually(func() (map[string]string, error) {
@@ -454,3 +454,6 @@ func assertClusterStatusReflectsSpec(ctx context.Context, spec *scyllav1.ScyllaC
 		return true, nil
 	})
 }
+
+// withPodIP sets a pod IP, which the Criteo fork exposes as the scylla/ip member service label.
+func withPodIP(pod *corev1.Pod) { pod.Status.PodIP = "10.1.2.3" }

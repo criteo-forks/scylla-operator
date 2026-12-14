@@ -3,6 +3,7 @@ package util
 import (
 	"context"
 
+	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"k8s.io/client-go/kubernetes"
 
@@ -22,7 +23,7 @@ import (
 // about the current cluster
 func LoggerForCluster(c *scyllav1.ScyllaCluster) log.Logger {
 	l, _ := log.NewProduction(log.Config{
-		Level: zapcore.DebugLevel,
+		Level: zap.NewAtomicLevelAt(zapcore.DebugLevel),
 	})
 	return l.With("cluster", c.Namespace+"/"+c.Name, "resourceVersion", c.ResourceVersion)
 }

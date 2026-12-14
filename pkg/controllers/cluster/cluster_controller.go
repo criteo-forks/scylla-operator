@@ -99,8 +99,8 @@ func New(ctx context.Context, mgr ctrl.Manager, logger log.Logger) (*ClusterReco
 // +kubebuilder:rbac:groups=scylla.scylladb.com,resources=scyllaclusters,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=scylla.scylladb.com,resources=scyllaclusters/status,verbs=update;get;patch
 
-func (cc *ClusterReconciler) Reconcile(request ctrl.Request) (ctrl.Result, error) {
-	ctx := log.WithNewTraceID(context.Background())
+func (cc *ClusterReconciler) Reconcile(ctx context.Context, request ctrl.Request) (ctrl.Result, error) {
+	ctx = log.WithNewTraceID(ctx)
 	cc.Logger.Debug(ctx, "Reconcile request", "request", request.String())
 	// Fetch the Cluster instance
 	c := &scyllav1.ScyllaCluster{}
@@ -167,10 +167,11 @@ func (r *ClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	err = c.Watch(
-		&source.Kind{Type: &scyllav1.ScyllaCluster{}},
-		&handler.EnqueueRequestForObject{},
-		predicate.ResourceVersionChangedPredicate{},
-		clusterSpecChangedPredicate,
+		source.Kind[client.Object](mgr.GetCache(), &scyllav1.ScyllaCluster{},
+			&handler.EnqueueRequestForObject{},
+			predicate.ResourceVersionChangedPredicate{},
+			clusterSpecChangedPredicate,
+		),
 	)
 	if err != nil {
 		return errors.Wrap(err, "cluster watch setup failed")
@@ -181,12 +182,10 @@ func (r *ClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	/////////////////////////////////////////////
 
 	err = c.Watch(
-		&source.Kind{Type: &appsv1.StatefulSet{}},
-		&handler.EnqueueRequestForOwner{
-			IsController: true,
-			OwnerType:    &scyllav1.ScyllaCluster{},
-		},
-		predicate.ResourceVersionChangedPredicate{},
+		source.Kind[client.Object](mgr.GetCache(), &appsv1.StatefulSet{},
+			handler.EnqueueRequestForOwner(mgr.GetScheme(), mgr.GetRESTMapper(), &scyllav1.ScyllaCluster{}, handler.OnlyControllerOwner()),
+			predicate.ResourceVersionChangedPredicate{},
+		),
 	)
 	if err != nil {
 		return errors.Wrap(err, "statefulset watch setup failed")
@@ -197,12 +196,10 @@ func (r *ClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	/////////////////////////////////////////
 
 	err = c.Watch(
-		&source.Kind{Type: &corev1.Service{}},
-		&handler.EnqueueRequestForOwner{
-			IsController: true,
-			OwnerType:    &scyllav1.ScyllaCluster{},
-		},
-		predicate.ResourceVersionChangedPredicate{},
+		source.Kind[client.Object](mgr.GetCache(), &corev1.Service{},
+			handler.EnqueueRequestForOwner(mgr.GetScheme(), mgr.GetRESTMapper(), &scyllav1.ScyllaCluster{}, handler.OnlyControllerOwner()),
+			predicate.ResourceVersionChangedPredicate{},
+		),
 	)
 	if err != nil {
 		return errors.Wrap(err, "services watch setup failed")
@@ -211,7 +208,7 @@ func (r *ClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	/////////////////////////////////////////////
 	// Watch Pods created by a STS //
 	/////////////////////////////////////////////
-	scyllaOnlyPods := func(meta metav1.Object) bool {
+	scyllaOnlyPods := func(meta client.Object) bool {
 		if meta.GetLabels()["app.kubernetes.io/managed-by"] != "scylla-operator" {
 			return false
 		}
@@ -219,26 +216,30 @@ func (r *ClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 	scyllaOnlyPodsPredicate := predicate.Funcs{
 		CreateFunc: func(e event.CreateEvent) bool {
-			return scyllaOnlyPods(e.Meta)
+			return scyllaOnlyPods(e.Object)
 		},
 		UpdateFunc: func(e event.UpdateEvent) bool {
-			return scyllaOnlyPods(e.MetaNew)
+			return scyllaOnlyPods(e.ObjectNew)
 		},
 		DeleteFunc: func(e event.DeleteEvent) bool {
-			return scyllaOnlyPods(e.Meta)
+			return scyllaOnlyPods(e.Object)
 		},
 		GenericFunc: func(e event.GenericEvent) bool {
-			return scyllaOnlyPods(e.Meta)
+			return scyllaOnlyPods(e.Object)
 		},
 	}
 
+	podHandler, err := NewEnqueueRequestForPod(mgr.GetScheme(), r.KubeClient)
+	if err != nil {
+		return errors.Wrap(err, "pod event handler creation failed")
+	}
+
 	err = c.Watch(
-		&source.Kind{Type: &corev1.Pod{}},
-		&EnqueueRequestForPod{
-			KubeClient: r.KubeClient,
-		},
-		predicate.ResourceVersionChangedPredicate{},
-		scyllaOnlyPodsPredicate,
+		source.Kind[client.Object](mgr.GetCache(), &corev1.Pod{},
+			podHandler,
+			predicate.ResourceVersionChangedPredicate{},
+			scyllaOnlyPodsPredicate,
+		),
 	)
 	if err != nil {
 		return errors.Wrap(err, "pods watch setup failed")

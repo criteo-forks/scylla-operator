@@ -108,6 +108,7 @@ func (s *StatefulSetOperatorStub) CreatePodsPartition(ctx context.Context, clust
 				pod.Spec.Hostname = pod.Name
 				pod.Spec.Subdomain = cluster.Name
 
+				desiredStatus := *pod.Status.DeepCopy()
 				if op, err := controllerutil.CreateOrUpdate(ctx, s.env, pod, mutateFn); err != nil {
 					return err
 				} else {
@@ -119,11 +120,15 @@ func (s *StatefulSetOperatorStub) CreatePodsPartition(ctx context.Context, clust
 					}
 				}
 
+				// The API server resets pod status on create, so restore it explicitly.
+				pod.Status = desiredStatus
 				if podRunning {
 					pod.Status.Phase = corev1.PodRunning
-					if err := s.env.Status().Update(ctx, pod); err != nil {
-						return err
-					}
+				} else {
+					pod.Status.Phase = corev1.PodPending
+				}
+				if err := s.env.Status().Update(ctx, pod); err != nil {
+					return err
 				}
 			}
 
@@ -220,7 +225,7 @@ func (s *StatefulSetOperatorStub) CreatePVCs(ctx context.Context, cluster *scyll
 				Spec: corev1.PersistentVolumeClaimSpec{
 					VolumeName:  pv.Name,
 					AccessModes: pv.Spec.AccessModes,
-					Resources: corev1.ResourceRequirements{
+					Resources: corev1.VolumeResourceRequirements{
 						Limits:   pv.Spec.Capacity,
 						Requests: pv.Spec.Capacity,
 					},

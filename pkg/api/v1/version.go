@@ -26,6 +26,7 @@ var (
 )
 
 // ScyllaVersion contains the version of a cluster with unkown version support
+// +kubebuilder:object:generate=false
 type ScyllaVersion struct {
 	version semver.Version
 	unknown bool

@@ -177,8 +177,8 @@ func (cc *ClusterReconciler) decommissionCleanup(ctx context.Context, c *scyllav
 
 // cleanupMemberResources deletes all resources associated with a given member.
 // Currently those are :
-//  - A PVC
-//  - A ClusterIP Service
+//   - A PVC
+//   - A ClusterIP Service
 func (cc *ClusterReconciler) cleanupMemberResources(ctx context.Context, memberService *corev1.Service, c *scyllav1.ScyllaCluster) error {
 	memberName := memberService.Name
 	logger := util.LoggerForCluster(c)

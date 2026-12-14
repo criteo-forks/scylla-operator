@@ -11,7 +11,6 @@ import (
 	"github.com/pkg/errors"
 	"github.com/scylladb/scylla-operator/pkg/util/fsm"
 	"go.uber.org/atomic"
-	"sigs.k8s.io/controller-runtime/pkg/envtest/printer"
 )
 
 const (
@@ -137,5 +136,5 @@ func TestFSM(t *testing.T) {
 
 	RunSpecsWithDefaultAndCustomReporters(t,
 		"FSM Suite",
-		[]Reporter{printer.NewlineReporter{}})
+		[]Reporter{})
 }

@@ -162,6 +162,8 @@ var _ = Describe("Cluster controller", func() {
 		})
 
 		It("Major upgrade", func() {
+			Skip("generic upgrade procedure is disabled in the Criteo fork (commit 2edf0d94), all upgrades are patch upgrades")
+
 			systemKeyspaces := []string{"system_schema", "system"}
 			allKeyspaces := []string{"system_schema", "system", "data_0", "data_1"}
 

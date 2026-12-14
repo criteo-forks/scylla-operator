@@ -21,7 +21,7 @@ func TestClusterStatus_RackStatusIsRemovedWhenStatefulSetNoLongerExists(t *testi
 		t.Fatal(err)
 	}
 	cc := &ClusterReconciler{
-		Client: fake.NewFakeClientWithScheme(scheme),
+		Client: fake.NewClientBuilder().WithScheme(scheme).Build(),
 	}
 
 	if err := cc.updateStatus(context.Background(), cluster); err != nil {
