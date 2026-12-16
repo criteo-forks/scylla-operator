@@ -13,7 +13,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // Member encapsulates the identity for a single member
@@ -23,17 +22,15 @@ type Member struct {
 	Name string
 	// Namespace of the Pod
 	Namespace string
-	// IP of the Pod
-	IP string
-	// ClusterIP of the member's Service
-	StaticIP      string
+	// IP of the Pod, used as listen and broadcast address
+	IP            string
 	Rack          string
 	Datacenter    string
 	Cluster       string
 	ServiceLabels map[string]string
 }
 
-func Retrieve(ctx context.Context, name, namespace string, kubeclient kubernetes.Interface, cc client.Client) (*Member, error) {
+func Retrieve(ctx context.Context, name, namespace string, kubeclient kubernetes.Interface) (*Member, error) {
 	// Get the member's service
 	var memberService *corev1.Service
 	var err error
@@ -49,10 +46,20 @@ func Retrieve(ctx context.Context, name, namespace string, kubeclient kubernetes
 		time.Sleep(500 * time.Millisecond)
 	}
 
-	// Get the pod's ip
-	pod, err := kubeclient.CoreV1().Pods(namespace).Get(ctx, name, metav1.GetOptions{})
-	if err != nil {
-		return nil, errors.Wrap(err, "failed to get pod")
+	// criteo: wait for pod to have advertized its ip
+	var pod *corev1.Pod
+	for retryCount := 0; ; retryCount++ {
+		pod, err = kubeclient.CoreV1().Pods(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err == nil && pod.Status.PodIP != "" {
+			break
+		}
+		if retryCount > maxRetryCount {
+			if err != nil {
+				return nil, errors.Wrap(err, "failed to get pod")
+			}
+			return nil, errors.Errorf("pod %s has no IP", name)
+		}
+		time.Sleep(500 * time.Millisecond)
 	}
 
 	rack := pod.Labels[naming.RackNameLabel]
@@ -74,22 +81,10 @@ func Retrieve(ctx context.Context, name, namespace string, kubeclient kubernetes
 		}
 	}
 
-	cluster := &v1.ScyllaCluster{}
-	err = cc.Get(ctx, naming.NamespacedName(pod.Labels[naming.ClusterNameLabel], namespace), cluster)
-	if err != nil {
-		return nil, errors.Wrap(err, "error getting cluster")
-	}
-
-	memberIp, err := resource.GetIpFromService(memberService, cluster)
-	if err != nil {
-		return nil, err
-	}
-
 	return &Member{
 		Name:          name,
 		Namespace:     namespace,
 		IP:            pod.Status.PodIP,
-		StaticIP:      memberIp,
 		Rack:          rack,
 		Datacenter:    pod.Labels[naming.DatacenterNameLabel],
 		Cluster:       pod.Labels[naming.ClusterNameLabel],

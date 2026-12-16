@@ -95,7 +95,7 @@ func New(ctx context.Context, mgr manager.Manager, logger log.Logger) (*MemberRe
 
 	opts := options.GetSidecarOptions()
 	kubeClient := kubernetes.NewForConfigOrDie(mgr.GetConfig())
-	member, err := identity.Retrieve(ctx, opts.Name, opts.Namespace, kubeClient, c)
+	member, err := identity.Retrieve(ctx, opts.Name, opts.Namespace, kubeClient)
 	if err != nil {
 		return nil, errors.Wrap(err, "get member")
 	}
