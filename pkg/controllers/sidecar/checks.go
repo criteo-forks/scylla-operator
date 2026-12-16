@@ -27,7 +27,7 @@ func (mc *MemberReconciler) setupHTTPChecks(ctx context.Context) {
 }
 
 func nodeUnderMaintenance(ctx context.Context, mc *MemberReconciler) (bool, error) {
-	member, err := identity.Retrieve(ctx, mc.member.Name, mc.member.Namespace, mc.kubeClient, mc.Client)
+	member, err := identity.Retrieve(ctx, mc.member.Name, mc.member.Namespace, mc.kubeClient)
 	if err != nil {
 		return false, errors.Wrap(err, "get member service")
 	}
@@ -100,7 +100,7 @@ func readinessCheck(mc *MemberReconciler) func(http.ResponseWriter, *http.Reques
 			mc.logger.Debug(ctx, "Host readiness", "host", h.Addr, "status", h.Status, "state", h.State)
 		}
 		for _, h := range hosts {
-			if h.Addr == mc.member.StaticIP && h.IsUN() {
+			if h.Addr == mc.member.IP && h.IsUN() {
 				transportEnabled, err := mc.scyllaClient.IsNativeTransportEnabled(ctx, host.String())
 				if err != nil {
 					w.WriteHeader(http.StatusServiceUnavailable)

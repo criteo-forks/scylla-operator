@@ -4,16 +4,12 @@ import (
 	"context"
 	"testing"
 
-	scyllav1 "github.com/scylladb/scylla-operator/pkg/api/v1"
 	"github.com/scylladb/scylla-operator/pkg/cmd/scylla-operator/options"
 	"github.com/scylladb/scylla-operator/pkg/naming"
-	"github.com/scylladb/scylla-operator/pkg/test/unit"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	kubefake "k8s.io/client-go/kubernetes/fake"
-	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
-	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
 func TestRetrieveRack(t *testing.T) {
@@ -125,17 +121,7 @@ func TestRetrieveRack(t *testing.T) {
 			}
 			kubeClient := kubefake.NewSimpleClientset(objects...)
 
-			scheme := runtime.NewScheme()
-			if err := clientgoscheme.AddToScheme(scheme); err != nil {
-				t.Fatal(err)
-			}
-			if err := scyllav1.AddToScheme(scheme); err != nil {
-				t.Fatal(err)
-			}
-			cluster := unit.NewDetailedSingleRackCluster(clusterName, namespace, "repo", "2.3.1", "test-dc", "test-rack", 1)
-			cc := fake.NewClientBuilder().WithScheme(scheme).WithObjects(cluster).Build()
-
-			member, err := Retrieve(context.Background(), podName, namespace, kubeClient, cc)
+			member, err := Retrieve(context.Background(), podName, namespace, kubeClient)
 			if tc.expectedError {
 				if err == nil {
 					t.Fatalf("expected an error, got member %+v", member)
@@ -152,5 +138,41 @@ func TestRetrieveRack(t *testing.T) {
 				t.Errorf("expected rack %q, got %q", tc.expectedRack, member.Rack)
 			}
 		})
+	}
+}
+
+func TestRetrieveIP(t *testing.T) {
+	const (
+		namespace = "ns"
+		podName   = "test-cluster-test-dc-test-rack-0"
+		podIP     = "10.0.0.2"
+	)
+
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: namespace,
+			Name:      podName,
+			Labels:    map[string]string{naming.RackNameLabel: "test-rack"},
+		},
+		Status: corev1.PodStatus{PodIP: podIP},
+	}
+
+	// scylla/ip label on service can still point toward old pod ip for few seconds after pod restart.
+	memberService := &corev1.Service{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: namespace,
+			Name:      podName,
+			Labels:    map[string]string{naming.IpLabel: "10.0.0.1"},
+		},
+	}
+	kubeClient := kubefake.NewSimpleClientset(pod, memberService)
+
+	// we expect operator side-car to always use pod ip
+	member, err := Retrieve(context.Background(), podName, namespace, kubeClient)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if member.IP != podIP {
+		t.Errorf("expected IP %q, got %q", podIP, member.IP)
 	}
 }

@@ -212,8 +212,8 @@ func (s *ScyllaConfig) setupEntrypoint(ctx context.Context) (*exec.Cmd, error) {
 
 	args := map[string]*string{
 		"listen-address":        &m.IP,
-		"broadcast-address":     &m.StaticIP,
-		"broadcast-rpc-address": &m.StaticIP,
+		"broadcast-address":     &m.IP,
+		"broadcast-rpc-address": &m.IP,
 		"seeds":                 pointer.StringPtr(strings.Join(seeds, ",")),
 		"developer-mode":        &devMode,
 		"overprovisioned":       pointer.StringPtr("0"),
